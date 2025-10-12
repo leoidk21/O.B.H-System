@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, useMemo } from "react";
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, Modal, TextInput, Platform, Button } from "react-native";
@@ -13,12 +13,11 @@ import { Alert } from "react-native";
 
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
-
 import { useEvent } from "../../context/EventContext";
 
 const Schedule = () => {
-    const { eventData } = useEvent();
-    
+    const { eventData, updateEvent } = useEvent();
+
     const formatEventDate = (dateString: string) => {
     if (!dateString) return 'Date not set';
     const date = new Date(dateString);
@@ -30,21 +29,19 @@ const Schedule = () => {
     };
     const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
-    const [modalVisible, setModalVisible] = React.useState(false);
+    const eventSegments = eventData.schedule || [];
+    const [modalVisible, setModalVisible] = useState(false);
+    const [inputValue, setInputValue] = useState('');
+    const [inputValue2, setInputValue2] = useState('');
+    const [date, setDate] = useState<Date>(new Date());
+    const [showPicker, setShowPicker] = useState(false);
+    const [timeSelected, setTimeSelected] = useState(false);
+    const [mode, setMode] = useState<"date" | "time">("date");
+    const [dateSelected, setDateSelected] = useState(false);
 
     const closeModal = () => {
         setModalVisible(false);
     };
-
-    const [inputValue, setInputValue] = useState('');
-    const [inputValue2, setInputValue2] = useState('');
-
-    const [date, setDate] = useState<Date>(new Date());
-    const [showPicker, setShowPicker] = useState(false);
-    const [mode, setMode] = useState<"date" | "time">("date");
-
-    const [dateSelected, setDateSelected] = useState(false);
-    const [timeSelected, setTimeSelected] = useState(false);
 
     const onChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
         if (event.type === "set" && selectedDate) {
@@ -69,22 +66,31 @@ const Schedule = () => {
         notes: string;
         time: string;
     };
-
-    const [eventSegments, setEventSegments] = useState<EventSegment[]>([]);
     
     const [showDeleteModal, setShowDeleteModal] = useState(false);
     const [segmentToDelete, setSegmentToDelete] = useState<number | null>(null);
 
-    const deleteSegment = (index: number) => {
-        console.log("Deleting index:", index);
-        setEventSegments(eventSegments.filter((_, i) => i !== index));
+    const addEventSegment = (newSegment: EventSegment) => {
+        const updatedSegments = [...eventSegments, newSegment];
+        updateEvent('schedule', updatedSegments);
+    };
+
+    const updateEventSegment = (index: number, updatedSegment: EventSegment) => {
+        const updatedSegments = [...eventSegments];
+        updatedSegments[index] = updatedSegment;
+        updateEvent('schedule', updatedSegments);
+    };
+
+    const deleteEventSegment = (index: number) => {
+        const updatedSegments = eventSegments.filter((_: any, i: number) => i !== index);
+        updateEvent('schedule', updatedSegments);
     };
 
     const [segmentToEdit, setSegmentToEdit] = useState<number | null>(null);
     const [editName, setEditName] = useState('');
     const [editNotes, setEditNotes] = useState('');
     const [showEditModal, setShowEditModal] = useState(false);
-    
+
     const [showEditPicker, setShowEditPicker] = useState(false);
     const [editTime, setEditTime] = useState("");
     const [editTempDate, setEditTempDate] = useState(new Date());
@@ -188,7 +194,7 @@ const Schedule = () => {
                                                     time: timeSelected ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
                                                 };
 
-                                                setEventSegments([...eventSegments, newSegment]);
+                                                addEventSegment(newSegment);
                                                 closeModal();
 
                                                 setInputValue("");
@@ -231,7 +237,7 @@ const Schedule = () => {
                     </View>
 
                     {/* EVENT SEGMENT */}
-                    {eventSegments.map((segment, index) => (
+                    {eventSegments.map((segment: EventSegment, index: number) => (
                         <TouchableOpacity 
                             key={index}
                             activeOpacity={0}
@@ -304,7 +310,7 @@ const Schedule = () => {
                                         style={styles.delmodalButton}
                                         onPress={() => {
                                         if (segmentToDelete !== null) {
-                                            deleteSegment(segmentToDelete);
+                                            deleteEventSegment(segmentToDelete);
                                         }
                                             setSegmentToDelete(null);
                                             setShowDeleteModal(false);
@@ -318,6 +324,7 @@ const Schedule = () => {
                     </Modal>
                     {/* DELETED SEGMENT */}
 
+                    {/* EDIT MODAL */}
                     <Modal
                         statusBarTranslucent={true}
                         transparent={true}
@@ -343,7 +350,9 @@ const Schedule = () => {
                                 <View>
                                     <Text style={styles.editText}>Segment Time</Text>
                                     <View style={styles.editTimeContainer}>
-                                        <TouchableOpacity onPress={() => setShowEditPicker(true)}>
+                                        <TouchableOpacity 
+                                            onPress={() => setShowEditPicker(true)}
+                                        >
                                             <Text>
                                                 {editTime || "Select Time"}
                                             </Text>
@@ -392,25 +401,18 @@ const Schedule = () => {
                                 <TouchableOpacity
                                     style={styles.updatemodalButton}
                                     onPress={() => {
+                                        if (!editName.trim() || !editNotes.trim()) {
+                                            Alert.alert("Error", "Please fill in all the fields.");
+                                            return;
+                                        }
+
                                         if (segmentToEdit !== null) {
-                                        const updated = [...eventSegments];
-                                        updated[segmentToEdit] = {
-                                            ...updated[segmentToEdit],
-                                            name: editName,
-                                            time: editTime,
-                                            notes: editNotes,
-                                        };
-                                        setEventSegments(updated);
-                                        }
-
-                                        if (!editName || !editName) {
-                                            Alert.alert("Error", "Please fill in all the fields.");
-                                            return;
-                                        }
-
-                                        if (!editNotes || !editNotes) {
-                                            Alert.alert("Error", "Please fill in all the fields.");
-                                            return;
+                                            const updatedSegment = {
+                                                name: editName,
+                                                time: editTime,
+                                                notes: editNotes,
+                                            };
+                                            updateEventSegment(segmentToEdit, updatedSegment);
                                         }
 
                                         setShowEditModal(false);

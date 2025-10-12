@@ -8,17 +8,26 @@ import Svg, { Path } from "react-native-svg";
 import { FontAwesomeIcon } from '@fortawesome/react-native-fontawesome';
 import { faMapMarkerAlt } from '@fortawesome/free-solid-svg-icons';
 import MapView from 'react-native-maps';
+import { Alert } from "react-native";
 
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
+import { useEvent } from '../../context/EventContext';
 
 const Venue  = () => {
+  const { eventData, updateEvent } = useEvent();
 
-  const [venue, setVenue] = useState("");
-  const [address, setAddress] = useState("");
+  const [venueName, setVenueName] = useState(eventData.venue?.name || '');
+  const [venueAddress, setVenueAddress] = useState(eventData.venue?.address || '');
 
   const handleSave = () => {
-    console.log("Venue Saved:", { venue, address });
+    updateEvent('venue', {
+      name: venueName,
+      address: venueAddress
+    });
+
+    console.log('Venue saved:', { name: venueName, address: venueAddress });
+    Alert.alert('Venue saved successfully!');
   };
 
   return (
@@ -35,15 +44,11 @@ const Venue  = () => {
           <View style={styles.searchBar}>
               <Text style={styles.searchBarText}>Set Your Event Venue</Text>
               <View style={styles.searchBarContainer}>
-                  <Svg width="19" height="19" viewBox="0 0 19 19" fill="none">
-                    <Path fill-rule="evenodd" clip-rule="evenodd" d="M7.99393 14.5217C4.25828 14.5217 1.22998 11.5461 1.22998 7.86966C1.22998 4.19319 4.25828 1.21165 7.99393 1.21165C11.7296 1.21165 14.7585 4.19319 14.7585 7.86966C14.7585 11.5461 11.7296 14.5217 7.99393 14.5217ZM18.8196 17.9666L13.9146 13.1379C15.1986 11.7421 15.9879 9.90092 15.9879 7.86966C15.9879 3.52204 12.409 0 7.99393 0C3.57886 0 0 3.52204 0 7.86966C0 12.2113 3.57886 15.7334 7.99393 15.7334C9.90155 15.7334 11.6512 15.0741 13.0255 13.9753L17.9501 18.8218C18.1907 19.0594 18.5797 19.0594 18.8196 18.8218C19.0601 18.5902 19.0601 18.2042 18.8196 17.9666Z" fill="#343131"/>
-                  </Svg>
-
                   <TextInput
                       style={styles.searchInput}
-                      placeholder="Search or enter a venue..."
-                      value={venue}
-                      onChangeText={setVenue}
+                      placeholder="Enter a venue..."
+                      value={venueName}
+                      onChangeText={setVenueName}
                   />
               </View>
 
@@ -52,14 +57,10 @@ const Venue  = () => {
                   <TextInput
                       style={styles.searchInput}
                       placeholder="Address (optional)"
-                      value={address}
-                      onChangeText={setAddress}
+                      value={venueAddress}
+                      onChangeText={setVenueAddress}
                   />
               </View>
-
-              {/* <View>
-                <MapView style={styles.map}/>
-              </View> */}
 
               <View>
                   <TouchableOpacity 
@@ -124,7 +125,25 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  map: {},
+  venueDetails: {
+    marginTop: hp("3%"),
+    marginHorizontal: wp("6%"),
+    padding: wp("3%"),
+    borderRadius: wp("4%"),
+    backgroundColor: colors.primary,
+
+    elevation: 3,
+    shadowColor: colors.black,
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.3,
+    shadowRadius: 3,
+  },
+
+  venueText: {
+    fontSize: wp("4%"),
+    color: colors.black,
+  },
+  
 
 });
 

@@ -26,16 +26,6 @@ const ClientsName = () => {
   const [formattedDate, setFormattedDate] = useState(""); 
 
   const { updateEvent, eventData } = useEvent();
-  
-  // useEffect(() => {
-  //   console.log(`Event Type: ${eventData.event_type}`);
-  //   console.log(`Wedding Type: ${eventData.wedding_type}`);
-  //   console.log('EventDate - Event Data:', eventData);
-  //   console.log('Selected Package Price:', eventData.event_price);
-  //   console.log('Full Selected Package:', eventData.selected_package);
-  //   console.log('Guest Range:', eventData.guest_range);
-  //   console.log('Client Names:', eventData.client_name, '&', eventData.partner_name);
-  // }, []);
 
   const handleDateSelect = (rawDate: string) => {
     setSelectedDate(rawDate);
@@ -51,9 +41,6 @@ const ClientsName = () => {
     // Save to EventContext
     updateEvent('event_date', rawDate);
     updateEvent('formatted_event_date', formatted);
-
-    console.log('Date selected:', rawDate);
-    console.log('Formatted date:', formatted);
   };
 
   const handleCreateEvent = () => {

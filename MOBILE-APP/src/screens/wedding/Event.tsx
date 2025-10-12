@@ -12,9 +12,9 @@ import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
 
 import { useEvent } from "../../context/EventContext";
+
 const Event = () => {
     const { eventData } = useEvent();
-
     const navigation = useNavigation<NavigationProp<RootStackParamList>>();
 
     return (

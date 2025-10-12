@@ -50,8 +50,8 @@ const mobileUsers = require("./routes/mobile-users");
 app.use("/api", mobileUsers);
 
 // Event routes - FIXED: Don't use the same base path for both
-app.use('/api/event-plan', eventPlanRoutes); // Public event routes
-app.use('/api/admin/event-plan', eventAuthRoutes); // Admin event routes
+app.use('/api/event-plans', eventPlanRoutes); // Public event routes
+app.use('/api/admin/event-plans', eventAuthRoutes); // Admin event routes
 
 // Test endpoint
 app.get('/', (req, res) => {

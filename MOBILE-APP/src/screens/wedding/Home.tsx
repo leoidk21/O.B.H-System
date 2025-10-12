@@ -530,7 +530,7 @@ const styles = StyleSheet.create({
    },
 
    overlayTextBottom: {
-      gap: 20,
+      gap: 22,
       zIndex: 12,
       marginTop: -hp("1%"),
       flexDirection: "row",

@@ -10,6 +10,8 @@ import { faChevronRight, faUpload, faTrash } from "@fortawesome/free-solid-svg-i
 import NavigationSlider from "./ReusableComponents/NavigationSlider";
 import MenuBar from "./ReusableComponents/MenuBar";
 
+import { useEvent } from '../../context/EventContext';
+
 type ExpenseStatus = "Pending" | "Proof Submitted" | "Paid" | "Verified" | "Rejected";
 
 interface Expense {
@@ -22,6 +24,26 @@ interface Expense {
 }
 
 const Budget: React.FC = () => {
+  const { eventData, updateEvent } = useEvent();
+  const expenses = eventData.budget || [];
+
+    const addExpense = (newExpense: Expense) => {
+    const updatedExpenses = [newExpense, ...expenses];
+    updateEvent('budget', updatedExpenses);
+  };
+
+  const updateExpense = (expenseId: string, updates: Partial<Expense>) => {
+    const updatedExpenses = expenses.map((expense: Expense) =>
+      expense.id === expenseId ? { ...expense, ...updates } : expense
+    );
+    updateEvent('budget', updatedExpenses);
+  };
+
+  const removeExpenseFromContext = (expenseId: string) => {
+    const updatedExpenses = expenses.filter((expense: Expense) => expense.id !== expenseId);
+    updateEvent('budget', updatedExpenses);
+  };
+
   // UI modals
   const [addExpenseModalVisible, setAddExpenseModalVisible] = useState(false);
   const [categoryModalVisible, setCategoryModalVisible] = useState(false);
@@ -37,7 +59,7 @@ const Budget: React.FC = () => {
     "HMUA",
     "Decoration",
   ]);
-  const [expenses, setExpenses] = useState<Expense[]>([]);
+
   const [selectedCategoryIndex, setSelectedCategoryIndex] = useState<number | null>(null);
   const [expenseAmount, setExpenseAmount] = useState<string>("");
   const [categoryInput, setCategoryInput] = useState<string>("");
@@ -65,7 +87,7 @@ const Budget: React.FC = () => {
       status: "Pending",
       proofUri: null,
     };
-    setExpenses(prev => [newExpense, ...prev]);
+    addExpense(newExpense);
     setAddExpenseModalVisible(false);
   };
 
@@ -97,9 +119,7 @@ const Budget: React.FC = () => {
 
     if (!result.canceled && result.assets && result.assets.length > 0) {
       const uri = result.assets[0].uri;
-      setExpenses(prev =>
-        prev.map(e => (e.id === expenseId ? { ...e, proofUri: uri, status: "Proof Submitted" } : e))
-      );
+      updateExpense(expenseId, { proofUri: uri, status: "Proof Submitted" });
 
       try {
         await uploadProofToServer(expenseId, uri);
@@ -121,7 +141,7 @@ const Budget: React.FC = () => {
       {
         text: "Remove",
         style: "destructive",
-        onPress: () => setExpenses(prev => prev.filter(e => e.id !== id)),
+        onPress: () => removeExpenseFromContext(id),
       },
     ]);
   };

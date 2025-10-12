@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useMemo } from "react";
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, TextInput, Modal } from "react-native";
@@ -7,34 +7,38 @@ import colors from "../config/colors";
 import { FontAwesomeIcon } from "@fortawesome/react-native-fontawesome";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import Svg, { Path } from "react-native-svg";
+import { Alert } from "react-native";
 
 import { Guest } from "../../screens/type";
-import { useGuestManagement } from './Hook/useGuestManagement';
-
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
 
+import { useEvent } from '../../context/EventContext';
+
 const GuestComponent  = () => {
-  // State for modals and selections
+  // guest methods according to EventContext.tsx
+  const {
+    addGuest,
+    getGuests,
+    updateGuest,
+    removeGuest,
+    getGuestStats,
+    eventData
+  } = useEvent();
+
   const [modalVisible, setModalVisible] = useState(false);
   const [rsvpModal, setrsvpModal] = useState(false);
   const [selectedRSVP, setSelectedRSVP] = useState(-1);
+  const [currentGuestName, setCurrentGuestName] = useState('');
 
-  // Use the custom hook
-  const {
-    currentGuest,
-    invitedGuests,
-    saveRSVPStatus,
-    addGuest,
-    updateGuestName,
-    getStatusColor,
-    resetCurrentGuest
-  } = useGuestManagement();
+  // Get guests from context instead of local state
+  const invitedGuests = useMemo(() => getGuests(), [eventData.guests]);
+  const guestStats = useMemo(() => getGuestStats(), [eventData.guests]);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredGuests, setFilteredGuests] = useState<Guest[]>([]);
 
-  // FILTER GUESTS WHEN SEARCH QUERY OR INVITED GUESTS CHANGE
+  // Filter guests when search changes
   useEffect(() => {
     if (searchQuery.trim() === '') {
       setFilteredGuests(invitedGuests);
@@ -49,17 +53,54 @@ const GuestComponent  = () => {
 
   // Handler functions
   const handleSaveRSVPStatus = () => {
-    saveRSVPStatus(selectedRSVP);
+    // This is now handled in handleAddGuest
     setrsvpModal(false);
     setModalVisible(true);
   };
 
-  const resetGuestForm = () => {
+  const handleAddGuest = () => {
+    if (!currentGuestName.trim()) {
+      Alert.alert('Error', 'Please enter guest name');
+      return;
+    }
+
+    const statusOptions = ['Accepted', 'Declined', 'Pending'];
+    const guestStatus = selectedRSVP === -1 ? 'Pending' : statusOptions[selectedRSVP];
+
+    // Use the context method to add guest
+    addGuest({
+      name: currentGuestName.trim(),
+      status: guestStatus,
+      inviteLink: Math.random().toString(36).substring(7)
+    });
+
+    // Reset form
+    setCurrentGuestName('');
     setSelectedRSVP(-1);
-    resetCurrentGuest();
+    setModalVisible(false);
   };
 
-  const closeModal = () => setModalVisible(false);
+  const handleRemoveGuest = (id: string) => {
+    Alert.alert("Remove guest", "Are you sure you want to remove this guest?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Remove",
+        style: "destructive",
+        onPress: () => removeGuest(id),
+      },
+    ]);
+  };
+
+  const resetGuestForm = () => {
+    setSelectedRSVP(-1);
+    setCurrentGuestName('');
+  };
+
+  const closeModal = () => {
+    setModalVisible(false);
+    resetGuestForm();
+  };
+
   const closersvpModal = () => setrsvpModal(false);
 
   return (
@@ -71,72 +112,6 @@ const GuestComponent  = () => {
           <View>
               <NavigationSlider headerTitle="Guest" />
           </View>
-
-          {/* ADD NEW GUEST MODAL */}
-          <Modal
-              visible={modalVisible}
-              transparent={true}
-              animationType="fade"
-              onRequestClose={() => setModalVisible(false)}
-              statusBarTranslucent={true}
-          >
-              <View style={styles.modalOverlay}>
-                  <View style={styles.modalContainer}>
-                      <View style={styles.closeButtonContainer}>
-                          <Text style={styles.modalTitle}>Add New Guest</Text>
-                          <TouchableOpacity
-                              style={styles.closeBtn}
-                              onPress={closeModal}
-                          >
-                              <Text style={styles.closeButtonText}>&times;</Text>
-                          </TouchableOpacity>
-                      </View>
-                      <View style={styles.underline}></View>
-
-                      <View style={styles.inputGuest}>
-                          <TextInput
-                              style={styles.inputGuestText}
-                              value={currentGuest.name}
-                              onChangeText={updateGuestName}
-                              placeholder="Enter Full Name"
-                          />
-                      </View>
-
-                      <TouchableOpacity
-                        onPress={() => {
-                          setrsvpModal(true)
-                          setModalVisible(false)
-                        }}
-                      >
-                        <View style={styles.rsvpStatusContainer}>
-                            <Text>RSVP Status</Text>
-                            <FontAwesomeIcon
-                                icon={faChevronRight}
-                                size={12}
-                                color="#343131"
-                            />
-                        </View>
-                      </TouchableOpacity>
-
-                      <View style={styles.saveButtonContainer}>
-                          <TouchableOpacity
-                              style={styles.saveButton}
-                              onPress={() => {
-                                  if (selectedRSVP === -1) {
-                                    setSelectedRSVP(2); // 2 is the index for "Pending" in your array
-                                    saveRSVPStatus(2);
-                                  }
-                                  addGuest();
-                                  resetGuestForm();
-                                  setModalVisible(false);
-                              }}
-                          >
-                              <Text style={styles.saveButtonText}>Add Guest</Text>
-                          </TouchableOpacity>
-                      </View>
-                  </View>
-              </View>
-          </Modal>
 
           {/* RSVP STATUS */}
           <Modal
@@ -215,10 +190,91 @@ const GuestComponent  = () => {
               />
           </View>
 
+          {/* ADD NEW GUEST MODAL */}
+          <Modal
+              visible={modalVisible}
+              transparent={true}
+              animationType="fade"
+              onRequestClose={closeModal}
+              statusBarTranslucent={true}
+          >
+              <View style={styles.modalOverlay}>
+                  <View style={styles.modalContainer}>
+                      <View style={styles.closeButtonContainer}>
+                          <Text style={styles.modalTitle}>Add New Guest</Text>
+                          <TouchableOpacity
+                              style={styles.closeBtn}
+                              onPress={closeModal}
+                          >
+                              <Text style={styles.closeButtonText}>&times;</Text>
+                          </TouchableOpacity>
+                      </View>
+                      <View style={styles.underline}></View>
+
+                      <View style={styles.inputGuest}>
+                          <TextInput
+                              style={styles.inputGuestText}
+                              value={currentGuestName}
+                              onChangeText={setCurrentGuestName}
+                              placeholder="Enter Full Name"
+                          />
+                      </View>
+
+                      {/* RSVP Selection inside main modal */}
+                      <View style={styles.rsvpContainer}>
+                        <Text>RSVP Status:</Text>
+                        <View style={styles.selectRSVPContainer}>
+                          {["Accepted", "Declined", "Pending"].map(
+                            (label, index) => (
+                              <TouchableOpacity
+                                key={index}
+                                style={[
+                                  styles.selectRSVP,
+                                  {
+                                    backgroundColor: selectedRSVP === index
+                                      ? "#102E50"
+                                      : "#ffffff",
+                                  },
+                                ]}
+                                onPress={() => setSelectedRSVP(index)}
+                              >
+                                <Text
+                                  style={[
+                                    styles.selectedRSVPText,
+                                    {
+                                      color: selectedRSVP === index
+                                        ? "#ffffff"
+                                        : "#000000",
+                                    },
+                                  ]}
+                                >
+                                  {label}
+                                </Text>
+                              </TouchableOpacity>
+                            )
+                          )}
+                        </View>
+                      </View>
+
+                      <View style={styles.saveButtonContainer}>
+                          <TouchableOpacity
+                              style={styles.saveButton}
+                              onPress={handleAddGuest}
+                          >
+                              <Text style={styles.saveButtonText}>Add Guest</Text>
+                          </TouchableOpacity>
+                      </View>
+                  </View>
+              </View>
+          </Modal>
+
+          {/* Guest Stats */}
           <View style={styles.totalGuests}>
             <Text style={styles.totalGuestsText}>
-              Total Guest: {invitedGuests.length}
-              {searchQuery && ` (Found: ${filteredGuests.length})`}
+              Total: {guestStats.total} | 
+              Accepted: {guestStats.accepted} | 
+              Pending: {guestStats.pending} | 
+              Declined: {guestStats.declined}
             </Text>
           </View>
 
@@ -252,6 +308,12 @@ const GuestComponent  = () => {
                     <Text style={[styles.filteredGuestText, styles.columnLink]}>
                       …/invite/{guest.inviteLink}
                     </Text>
+                    <TouchableOpacity 
+                      style={styles.deleteButton}
+                      onPress={() => handleRemoveGuest(guest.id)}
+                    >
+                      <Text style={styles.deleteButtonText}>×</Text>
+                    </TouchableOpacity>
                   </View>
                 ))}
               </View>
@@ -513,6 +575,9 @@ const styles = StyleSheet.create({
 
   noResultsContainer: {},
   noResultsText: {},
+  rsvpContainer: {},
+  deleteButton: {},
+  deleteButtonText: {},
 });
 
 const getStatusColor = (status: string): string => {

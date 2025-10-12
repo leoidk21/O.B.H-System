@@ -69,9 +69,6 @@ export interface Guest {
 export interface CurrentGuest {
   name: string;
   side: string;
-  relationship: string;
-  ageGroup: string;
-  gender: string;
   status: string;
 }
 
