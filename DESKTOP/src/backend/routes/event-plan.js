@@ -33,6 +33,13 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
         // Get user_id from token
         const user_id = req.user.id;
 
+        // Validate required fields
+        if (!event_type || !client_name || !event_date) {
+            return res.status(400).json({ 
+                error: 'Missing required fields: event_type, client_name, event_date' 
+            });
+        }
+
         let e_signature_data = null;
         if (eSignature) {
             const base64Data = eSignature.replace(/^data:image\/\w+;base64,/, '');
@@ -54,7 +61,7 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
                 (user_id, event_type, package, client_name, partner_name, event_date,
                 event_segments, guest_count, venue, budget, e_signature, status)
             VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
-            RETURNING id`,
+            RETURNING *`,
             [
                 user_id, 
                 event_type, 
@@ -65,13 +72,13 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
                 JSON.stringify(schedule || []), 
                 parseInt(guest_range) || total_guests || 0,
                 venue?.name || '',
-                budget_total || totalBudget || 0,
-                e_signature_data,
+                budget_total || 0,
+                eSignature,
                 'Pending'
             ]
         );
 
-        const eventPlanId = result.rows[0].id;
+        const eventPlan = result.rows[0];
 
         // Save guests to event_guests table
         if (guests && guests.length > 0) {
@@ -79,17 +86,18 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
                 await pool.query(
                     `INSERT INTO event_guests (event_plan_id, guest_name, status, invite_link)
                      VALUES ($1, $2, $3, $4)`,
-                    [eventPlanId, guest.name, guest.status, guest.inviteLink]
+                    [eventPlan.id, guest.name, guest.status, guest.inviteLink]
                 );
             }
         }
 
-        console.log('Event submitted successfully. ID:', eventPlanId);
+        console.log('Event submitted successfully. ID:', eventPlan.id);
 
         res.status(201).json({
             message: 'Event submitted successfully',
-            id: eventPlanId,
-            status: 'Pending'
+            id: eventPlan.id,
+            status: 'Pending',
+            event: eventPlan
         });
     } catch (error) {
         console.error('❌ Error submitting event:', error);
@@ -97,13 +105,14 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
     }
 });
 
-// GET /event-plans - Retrieve all event plans
-router.get('/event-plans', verifMobileAuth, async (req, res) => {
+// GET /event-plans - Retrieve all event plans (FOR ADMIN DASHBOARD)
+router.get('/', verifMobileAuth, async (req, res) => {
     try {
-        console.log('📋 Fetching all event plans');
+        console.log('📋 Fetching all event plans for user:', req.user.id);
         
         const result = await pool.query(
-            'SELECT * FROM event_plans ORDER BY created_at DESC'
+            'SELECT * FROM event_plans WHERE user_id = $1 ORDER BY created_at DESC',
+            [req.user.id]
         );
 
         res.json({
@@ -117,14 +126,14 @@ router.get('/event-plans', verifMobileAuth, async (req, res) => {
 });
 
 // GET /event-plans/:id - Get single event plan
-router.get('/event-plans/:id', verifMobileAuth, async (req, res) => {
+router.get('/:id', verifMobileAuth, async (req, res) => {
     try {
         const { id } = req.params;
         console.log(`📋 Fetching event plan: ${id}`);
         
         const result = await pool.query(
-            'SELECT * FROM event_plans WHERE id = $1',
-            [id]
+            'SELECT * FROM event_plans WHERE id = $1 AND user_id = $2',
+            [id, req.user.id]
         );
 
         if (result.rows.length === 0) {
@@ -138,6 +147,38 @@ router.get('/event-plans/:id', verifMobileAuth, async (req, res) => {
     } catch (error) {
         console.error('❌ Error retrieving event plan:', error);
         res.status(500).json({ error: 'Server error while retrieving event plan' });
+    }
+});
+
+// PUT /event-plans/:id/status - Update event status
+router.put('/:id/status', async (req, res) => {
+    try {
+        const { id } = req.params;
+        const { status } = req.body;
+
+        console.log(`Updating event ${id} status to: ${status}`);
+
+        const validStatuses = ['Pending', 'Approved', 'Rejected'];
+        if (!validStatuses.includes(status)) {
+            return res.status(400).json({ error: 'Invalid status' });
+        }
+
+        const result = await pool.query(
+            'UPDATE event_plans SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
+            [status, id]
+        );
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Event plan not found' });
+        }
+
+        res.json({
+            message: `Event status updated to ${status}`,
+            event_plan: result.rows[0]
+        });
+    } catch (error) {
+        console.error('❌ Error updating event status:', error);
+        res.status(500).json({ error: 'Server error while updating event status' });
     }
 });
 

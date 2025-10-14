@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { StyleSheet, Text, View, Image, TextInput , TouchableOpacity, TouchableWithoutFeedback, Keyboard} from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -7,16 +7,264 @@ import { useNavigation } from '@react-navigation/native';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { Alert } from 'react-native';
+import * as SecureStore from 'expo-secure-store';
 import { login } from '../auth/user-auth';
-
-// import * as Linking from 'expo-linking';
-// import * as AuthSession from 'expo-auth-session';
-// import * as Google from 'expo-auth-session/providers/google';
-// import * as WebBrowser from 'expo-web-browser';
-// import { GOOGLE_WEB_CLIENT_ID } from '@env';
-// WebBrowser.maybeCompleteAuthSession();
+import { useEvent } from '../../context/EventContext';
 
 const SignIn = () => {
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+
+  const [isEmailFocused, setIsEmailFocused] = useState(false);
+  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
+
+  // ... it dismiss keyboard when tapping outside
+  const dismissKeyboard = () => {
+    Keyboard.dismiss();
+  };
+
+  const dismissKeyboardAndBlur = () => {
+    emailRef.current?.blur();
+    passwordRef.current?.blur();
+    Keyboard.dismiss();
+  };
+
+  // ... Handle sign in section
+  const { hasSubmittedEvent } = useEvent();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+
+  const handleSignIn = async () => {
+  // ... Validate inputs
+  if (!email || !password) {
+    Alert.alert("Error", "Please enter both email and password");
+    return;
+  }
+
+  // ... Validate email format
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      Alert.alert("Error", "Please enter a valid email address");
+      return;
+  }
+
+  setLoading(true); 
+    
+  try {
+    const data = await login(email, password);
+    const { token, user } = data;
+
+    console.log('Login successful, checking submission status...');
+    console.log('Current hasSubmittedEvent value:', hasSubmittedEvent);
+    
+    // Check SecureStore directly as a backup
+    const directCheck = await SecureStore.getItemAsync('hasSubmittedEvent');
+    console.log('Direct SecureStore check:', directCheck);
+
+    Alert.alert("Success", `Welcome back, ${user.email}!`);
+
+    setTimeout(() => {
+      if (hasSubmittedEvent) {
+          navigation.navigate('Home');
+        } else {
+          navigation.navigate('ChooseEvent');
+        }
+      }, 500);
+
+      } catch (err: any) {
+          Alert.alert("Error", err.error || "Invalid email or password");
+      } finally {
+          setLoading(false);
+      }
+    };
+
+    const handleForgotPassword = () => {
+      Alert.alert("Forgot Password", "Password reset functionality coming soon!");
+    };
+
+    const navigation: NavigationProp<ParamListBase> = useNavigation();
+
+  return (
+    <SafeAreaProvider>
+      <SafeAreaView style={{ flex: 1 }}>
+      <TouchableWithoutFeedback onPress={dismissKeyboardAndBlur}>
+        <LinearGradient
+            colors={['#FFFFFF', '#f2e8e2ff']}
+            style={styles.container}
+        >
+          <View style={styles.centeredContent}> 
+            <Image 
+              source={require('../../assets/Logo.png')}
+              style={{
+                width: wp('58%'),
+                height: wp('58%'),
+              }} 
+              resizeMode='contain'
+            />
+            <Text style={[styles.topText, { fontSize: wp('5.5%') }]}>Login</Text>
+          </View>
+
+          <View style={styles.formContainer}>
+            <TextInput
+              ref={emailRef}
+              placeholder='Email' 
+              value={email}
+              onChangeText={setEmail}           
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoComplete="email"
+              editable={!loading}
+              style={[
+                styles.textInput,
+                isEmailFocused && styles.textInputFocused
+              ]}
+              onFocus={() => {
+                setIsEmailFocused(true);
+              }}
+              onBlur={() => {
+                setIsEmailFocused(false);
+              }}
+            />
+
+            <TextInput
+              ref={passwordRef}
+              placeholder='Password' 
+              value={password}
+              onChangeText={setPassword} 
+              secureTextEntry={true}
+              autoComplete="password"
+              editable={!loading}
+              style={[
+                styles.textInput,
+                isPasswordFocused && styles.textInputFocused
+              ]}
+              onFocus={() => {
+                setIsPasswordFocused(true);
+              }}
+              onBlur={() => {
+                setIsPasswordFocused(false);
+              }}
+            />
+
+            <TouchableOpacity 
+              style={[styles.submitBtn, loading && { opacity: 0.5 }]}
+              onPress={handleSignIn}
+              disabled={loading}
+            >
+              <Text style={styles.submitText}>
+                {loading ? 'SIGNING IN...' : 'SIGN IN'}
+              </Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => navigation.navigate('ForgotPass')}
+              disabled={loading}
+            >
+              <Text style={{ color: loading ? '#999' : '#000' }}>
+                Forgot Password?
+              </Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.loginContainer}>
+            <TouchableOpacity
+              onPress={() => navigation.navigate('SignUp')}
+            >
+            <Text style={styles.loginText}>
+                Don't have an account?{' '}
+                <Text 
+                  style={styles.loginLink}>
+                  Sign Up
+                </Text>
+            </Text>
+            </TouchableOpacity>
+          </View>
+        </LinearGradient>
+       </TouchableWithoutFeedback>
+      </SafeAreaView>
+    </SafeAreaProvider>
+  )
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+  },
+
+  centeredContent: {
+    alignItems: 'center',
+  },  
+
+  formContainer: {
+    gap: 14,
+    marginTop: hp('2%'),
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  textInput: {
+    borderWidth: 1,
+    width: wp('80%'),
+    fontSize: wp('4%'),
+    borderRadius: wp('10%'),
+    borderColor: colors.border,
+    paddingHorizontal: wp('5%'),
+    paddingVertical: hp('1.6%'),
+    backgroundColor: colors.white,
+  },
+
+  textInputFocused: {
+    elevation: 5,
+    borderWidth: 2,
+    shadowRadius: 4,
+    shadowOpacity: 0.3,
+    shadowColor: colors.indicator,
+    borderColor: colors.facebookBtn,
+    shadowOffset: { width: 0, height: 2 },
+  },
+
+  submitBtn: {
+    width: wp('80%'),
+    fontSize: wp('4%'),
+    marginTop: hp('0.7%'),
+    borderRadius: wp('50%'),
+    paddingHorizontal: wp('5%'),
+    paddingVertical: hp('1.6%'),
+    backgroundColor: colors.button,
+  },
+
+  submitText: {
+    fontSize: wp('3.5%'),
+    textAlign: 'center',
+    color: colors.white,
+  },
+
+  topText: {},
+
+  loginContainer: {
+    bottom: hp('3%'),
+    width: wp('100%'),
+    position: 'absolute',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  loginText: {},
+  
+  loginLink: {
+    fontWeight: 'bold',
+  },
+});
+
+export default SignIn;
+  // import * as Linking from 'expo-linking';
+  // import * as AuthSession from 'expo-auth-session';
+  // import * as Google from 'expo-auth-session/providers/google';
+  // import * as WebBrowser from 'expo-web-browser';
+  // import { GOOGLE_WEB_CLIENT_ID } from '@env';
+  // WebBrowser.maybeCompleteAuthSession();
+
   // const [googleLoading, setGoogleLoading] = useState(false);
 
   // const handleGoogleSignIn = async () => {
@@ -111,262 +359,28 @@ const SignIn = () => {
   //   }
   // };
 
-  // ======= HANDLE SIGN IN SECTION =======//
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
+{/* <View style={styles.divider}>
+  <View style={styles.dividerLine} />
+  <Text style={styles.dividerText}>OR</Text>
+  <View style={styles.dividerLine} />
+</View>
 
-  const [isEmailFocused, setIsEmailFocused] = useState(false);
-  const [isPasswordFocused, setIsPasswordFocused] = useState(false);
-
-  // Add this to dismiss keyboard when tapping outside
-  const dismissKeyboard = () => {
-    Keyboard.dismiss();
-  };
-
-  const dismissKeyboardAndBlur = () => {
-    emailRef.current?.blur();
-    passwordRef.current?.blur();
-    Keyboard.dismiss();
-  };
-
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [loading, setLoading] = useState(false);
-
-  const handleSignIn = async () => {
-    // Validate inputs
-    if (!email || !password) {
-      Alert.alert("Error", "Please enter both email and password");
-      return;
-    }
-
-    // Validate email format
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        Alert.alert("Error", "Please enter a valid email address");
-        return;
-    }
-
-    setLoading(true); 
-    
-    try {
-      // console.log('Attempting login...');
-      const data = await login(email, password);
-      const { token, user } = data;
-
-      // console.log('Login successful:', user);
-      
-      Alert.alert("Success", `Welcome back, ${user.email}!`);
-        navigation.navigate("ChooseEvent"); 
-    } catch (err: any) {
-        Alert.alert("Error", err.error || "Invalid email or password");
-    } finally {
-        setLoading(false);
-    }
-  };
-
-  const handleForgotPassword = () => {
-    Alert.alert("Forgot Password", "Password reset functionality coming soon!");
-  };
-
-  const navigation: NavigationProp<ParamListBase> = useNavigation();
-
-  return (
-    <SafeAreaProvider>
-      <SafeAreaView style={{ flex: 1 }}>
-      <TouchableWithoutFeedback onPress={dismissKeyboardAndBlur}>
-        <LinearGradient
-            colors={['#FFFFFF', '#f2e8e2ff']}
-            style={styles.container}
-        >
-          <View style={styles.centeredContent}> 
-            <Image 
-              source={require('../../assets/Logo.png')}
-              style={{
-                width: wp('58%'),
-                height: wp('58%'),
-              }} 
-              resizeMode='contain'
-            />
-            <Text style={[styles.topText, { fontSize: wp('5.5%') }]}>Login</Text>
-          </View>
-
-          <View style={styles.formContainer}>
-            <TextInput
-              ref={emailRef}
-              placeholder='Email' 
-              value={email}
-              onChangeText={setEmail}           
-              keyboardType="email-address"
-              autoCapitalize="none"
-              autoComplete="email"
-              editable={!loading}
-              style={[
-                styles.textInput,
-                isEmailFocused && styles.textInputFocused
-              ]}
-              onFocus={() => {
-                setIsEmailFocused(true);
-              }}
-              onBlur={() => {
-                setIsEmailFocused(false);
-              }}
-            />
-
-            <TextInput
-              ref={passwordRef}
-              placeholder='Password' 
-              value={password}
-              onChangeText={setPassword} 
-              secureTextEntry={true}
-              autoComplete="password"
-              editable={!loading}
-              style={[
-                styles.textInput,
-                isPasswordFocused && styles.textInputFocused
-              ]}
-              onFocus={() => {
-                setIsPasswordFocused(true);
-              }}
-              onBlur={() => {
-                setIsPasswordFocused(false);
-              }}
-            />
-
-            <TouchableOpacity 
-              style={[styles.submitBtn, loading && { opacity: 0.5 }]}
-              onPress={handleSignIn}
-              disabled={loading}
-            >
-              <Text style={styles.submitText}>
-                {loading ? 'SIGNING IN...' : 'SIGN IN'}
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              onPress={() => navigation.navigate('ForgotPass')}
-              disabled={loading}
-            >
-              <Text style={{ color: loading ? '#999' : '#000' }}>
-                Forgot Password?
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* <View style={styles.divider}>
-            <View style={styles.dividerLine} />
-            <Text style={styles.dividerText}>OR</Text>
-            <View style={styles.dividerLine} />
-          </View>
-
-           <View style={styles.continueContainer}>
-            <TouchableOpacity 
-              style={styles.googleBtn}
-              onPress={handleGoogleSignIn}
-              disabled={googleLoading}
-            >
-              <Image
-                source={require('../../assets/google.png')}
-                style={{
-                  width: wp('6%'),
-                  height: wp('6%'),
-                }}
-                resizeMode='contain'
-              />
-              <Text style={styles.googleText}>
-                {googleLoading ? 'Signing in...' : 'Sign in with Google'}
-              </Text>
-            </TouchableOpacity>
-          </View> */}
-
-          <View style={styles.loginContainer}>
-            <TouchableOpacity
-              onPress={() => navigation.navigate('SignUp')}
-            >
-            <Text style={styles.loginText}>
-                Don't have an account?{' '}
-                <Text 
-                  style={styles.loginLink}>
-                  Sign Up
-                </Text>
-            </Text>
-            </TouchableOpacity>
-          </View>
-        </LinearGradient>
-       </TouchableWithoutFeedback>
-      </SafeAreaView>
-    </SafeAreaProvider>
-  )
-}
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-
-  centeredContent: {
-    alignItems: 'center',
-  },  
-
-  formContainer: {
-    gap: 14,
-    marginTop: hp('2%'),
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  textInput: {
-    borderWidth: 1,
-    width: wp('80%'),
-    fontSize: wp('4%'),
-    borderRadius: wp('10%'),
-    borderColor: colors.border,
-    paddingHorizontal: wp('5%'),
-    paddingVertical: hp('1.6%'),
-    backgroundColor: colors.white,
-  },
-
-  textInputFocused: {
-    elevation: 5,
-    borderWidth: 2,
-    shadowRadius: 4,
-    shadowOpacity: 0.3,
-    shadowColor: colors.indicator,
-    borderColor: colors.facebookBtn,
-    shadowOffset: { width: 0, height: 2 },
-  },
-
-  submitBtn: {
-    width: wp('80%'),
-    fontSize: wp('4%'),
-    marginTop: hp('0.7%'),
-    borderRadius: wp('50%'),
-    paddingHorizontal: wp('5%'),
-    paddingVertical: hp('1.6%'),
-    backgroundColor: colors.button,
-  },
-
-  submitText: {
-    fontSize: wp('3.5%'),
-    textAlign: 'center',
-    color: colors.white,
-  },
-
-  topText: {},
-
-  loginContainer: {
-    bottom: hp('3%'),
-    width: wp('100%'),
-    position: 'absolute',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-
-  loginText: {},
-  
-  loginLink: {
-    fontWeight: 'bold',
-  },
-});
-
-export default SignIn;
+  <View style={styles.continueContainer}>
+  <TouchableOpacity 
+    style={styles.googleBtn}
+    onPress={handleGoogleSignIn}
+    disabled={googleLoading}
+  >
+    <Image
+      source={require('../../assets/google.png')}
+      style={{
+        width: wp('6%'),
+        height: wp('6%'),
+      }}
+      resizeMode='contain'
+    />
+    <Text style={styles.googleText}>
+      {googleLoading ? 'Signing in...' : 'Sign in with Google'}
+    </Text>
+  </TouchableOpacity>
+</View> */}

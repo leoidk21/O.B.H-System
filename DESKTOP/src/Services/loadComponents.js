@@ -19,18 +19,6 @@ const pageConfig = {
     path: '../Pages/BudgetPage.html',
     title: 'Budget'
   },
-  GalleryPage: {
-    path: '../Pages/GalleryPage.html',
-    title: 'Gallery'
-  },
-  NotificationPage: {
-    path: '../Pages/NotificationPage.html',
-    title: 'Notifications'
-  },
-  QRPage: {
-    path: '../Pages/QRPage.html',
-    title: 'QR Code'
-  },
   ClientsPage: {
     path: '../Pages/ClientsPage.html',
     title: 'Clients'
@@ -148,35 +136,45 @@ function navigateToPage(pageName) {
 }
 
 function loadPageContent(pageName) {
-  const page = pageConfig[pageName];
-  const contentContainer = document.querySelector('.content-container');
+    const page = pageConfig[pageName];
+    const contentContainer = document.querySelector('.content-container');
 
-  if (!page || !contentContainer) {
-    console.error(`Page "${pageName}" not found in pageConfig`);
-    return;
-  }
+    if (!page || !contentContainer) {
+        console.error(`Page "${pageName}" not found in pageConfig`);
+        return;
+    }
 
-  fetch(page.path)
-    .then(response => response.text())
-    .then(html => {
-      const parser = new DOMParser();
-      const doc = parser.parseFromString(html, "text/html");
-      const mainContent = doc.querySelector("#content, main, .page-content");
+    fetch(page.path)
+        .then(response => response.text())
+        .then(html => {
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(html, "text/html");
+            const mainContent = doc.querySelector("#content, main, .page-content");
+            contentContainer.innerHTML = mainContent ? mainContent.innerHTML : html;
+            document.title = page.title;
 
-      contentContainer.innerHTML = mainContent ? mainContent.innerHTML : html;
-      document.title = page.title;
+            // ✅ IMPROVED: Handle Landing Page reinitialization
+            if (pageName === "LandingPage" && window.LandingPageModule) {
+                console.log("🎯 Loading Landing Page - initializing module");
+                
+                // Small delay to ensure DOM is fully rendered
+                setTimeout(() => {
+                    window.LandingPageModule.init();
+                }, 100);
+            }
 
-      if (pageName === "AdminAccountPage") {
-        console.log("Initializing Admin Profile...");
-        if (typeof loadAdminProfile === "function") {
-          loadAdminProfile();
-        } else {
-          console.warn("loadAdminProfile function not found");
-        }
-      }
-    })
-    .catch(err => {
-      console.error(err);
-      contentContainer.innerHTML = `<p>Error loading ${page.title}</p>`;
-    });
+            // Other page initializations
+            if (pageName === "AdminAccountPage") {
+                console.log("Initializing Admin Profile...");
+                if (typeof loadAdminProfile === "function") {
+                    loadAdminProfile();
+                } else {
+                    console.warn("loadAdminProfile function not found");
+                }
+            }
+        })
+        .catch(err => {
+            console.error(err);
+            contentContainer.innerHTML = `<p>Error loading ${page.title}</p>`;
+        });
 }

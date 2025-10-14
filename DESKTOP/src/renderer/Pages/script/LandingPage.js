@@ -1,17 +1,750 @@
-document.addEventListener("click", (e) => {
-  if (e.target.classList.contains("view-requested-modal")) {
-    const modal = document.getElementById("event-modal");
-    if (modal) {
-      modal.style.display = "flex";
-      console.log("Modal opened via delegation");
-    }
-  }
+// ============================================
+// SINGLETON LANDING PAGE MODULE
+// ============================================
 
-  if (e.target.classList.contains("close-modal")) {
-    const modal = document.getElementById("event-modal");
-    if (modal) {
-      modal.style.display = "none";
-      console.log("Modal closed via delegation");
+if (window.__LandingPageModuleInstance) {
+    console.log("LandingPageModule already loaded – reusing existing instance");
+    window.LandingPageModule = window.__LandingPageModuleInstance;
+} else {
+    window.LandingPageModule = (function () {
+        const API_BASE = "http://localhost:3000/api";
+        let allEvents = [];
+        let dashboardStats = null;
+        let currentEventId = null;
+        let isInitialized = false;
+
+        console.log("Using API base:", API_BASE);
+
+        // ============================================
+        // AUTHENTICATION
+        // ============================================
+        function isAuthenticated() {
+            const token = localStorage.getItem("token");
+            return token !== null && token !== "";
+        }
+
+        function getAuthToken() {
+            return localStorage.getItem("token");
+        }
+
+        // ============================================
+        // INIT FUNCTION
+        // ============================================
+        function init() {
+            // Check if we're on the right page
+            const isLandingPage = document.body.getAttribute("data-page") === "LandingPage";
+            
+            if (!isLandingPage) {
+                // Reset initialization state when not on landing page
+                if (isInitialized) {
+
+                    return;
+                }
+            }
+
+            // If already initialized, just refresh the UI
+            if (isInitialized) {
+                refreshUI();
+                return;
+            }
+
+            // Check authentication
+            if (!isAuthenticated()) {
+                console.warn("Not authenticated");
+                return;
+            }
+
+            // Load data and setup UI
+            loadCachedData();
+            loadEvents();
+            loadDashboardStats();
+            isInitialized = true;
+        }
+
+        function refreshUI() {
+            displayUpcomingEvents();
+            displayPastEvents();
+            updateDashboardCards(dashboardStats); // ADD THIS: Refresh stats display
+        }
+
+        // ============================================
+        // LOAD CACHED DATA
+        // ============================================
+        function loadCachedData() {
+            let hasCachedData = false;
+
+            // Try restore from Electron memory store first
+            const storedEvents = window.store?.get("events");
+            if (storedEvents && storedEvents.length > 0) {
+                console.log(`Restored ${storedEvents.length} events from memory`);
+                allEvents = storedEvents;
+                hasCachedData = true;
+            } else {
+                // Fallback to localStorage
+                const cachedEvents = localStorage.getItem("cachedEvents");
+                if (cachedEvents) {
+                    try {
+                        allEvents = JSON.parse(cachedEvents);
+                        console.log(`Restored ${allEvents.length} events from localStorage`);
+                        hasCachedData = true;
+                    } catch (error) {
+                        console.error("Error parsing cached events:", error);
+                    }
+                }
+            }
+
+            // Load cached dashboard stats
+            const cachedStats = localStorage.getItem("cachedDashboardStats");
+            if (cachedStats) {
+                try {
+                    dashboardStats = JSON.parse(cachedStats);
+                    console.log("Restored dashboard stats from cache");
+                    hasCachedData = true;
+                } catch (error) {
+                    console.error("Error parsing cached stats:", error);
+                }
+            }
+
+            // Only update UI if we found cached data
+            if (hasCachedData) {
+                refreshUI();
+            }
+
+            return hasCachedData;
+        }
+
+        function computeDashboardStatsLocally() {
+            const total = allEvents.length;
+            const pending = allEvents.filter(e => e.status === "Pending").length;
+            const approved = allEvents.filter(e => e.status === "Approved").length;
+            const completed = allEvents.filter(e => e.status === "Completed").length;
+
+            // “Upcoming” = Pending + Approved with future dates
+            const upcoming = allEvents.filter(e => {
+                const date = new Date(e.event_date);
+                return date >= new Date() && ["Pending", "Approved"].includes(e.status);
+            }).length;
+
+            return {
+                total_events: total,
+                pending_count: pending,
+                approved_count: approved,
+                completed_count: completed,
+                upcoming_count: upcoming,
+            };
+        }
+
+        // ============================================
+        // IMPROVED FETCH ALL EVENTS
+        // ============================================
+        async function loadEvents(forceRefresh = false) {
+            // Don't refetch if we already have events and not forcing refresh
+            if (allEvents.length > 0 && !forceRefresh) {
+                console.log("Using cached events, skipping API call");
+                return;
+            }
+
+            try {
+                const token = getAuthToken();
+                if (!token) {
+                    throw new Error("No authentication token found");
+                }
+
+                console.log("📡 Fetching events from API...");
+                const response = await fetch(`${API_BASE}/admin/event-plans`, {
+                    method: "GET",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json",
+                        Accept: "application/json",
+                    },
+                });
+
+                if (!response.ok) {
+                    throw new Error(`HTTP ${response.status}: ${response.statusText}`);
+                }
+
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error || "Failed to fetch events");
+                }
+
+                allEvents = data.event_plans || [];
+
+                // Save to localStorage for persistence
+                localStorage.setItem("cachedEvents", JSON.stringify(allEvents));
+
+                // Save to Electron memory store
+                if (window.store) {
+                    window.store.set("events", allEvents);
+                }
+
+                // Update UI
+                refreshUI();
+                await loadDashboardStats();
+
+                console.log(`✅ Loaded ${allEvents.length} events from API`);
+            } catch (error) {
+                console.error("Error loading events:", error);
+                showNotification("Failed to load events: " + error.message, "error");
+            }
+        }
+
+        // ============================================
+        // LOAD DASHBOARD STATS
+        // ============================================
+        async function loadDashboardStats(forceRefresh = false) {
+            // Don't refetch if we already have stats and not forcing refresh
+            if (dashboardStats && !forceRefresh) {
+                console.log("Using cached dashboard stats, skipping API call");
+                updateDashboardCards(dashboardStats);
+                return;
+            }
+
+            try {
+                const token = getAuthToken();
+
+                console.log("📡 Fetching dashboard stats from API...");
+                const response = await fetch(
+                    `${API_BASE}/admin/event-plans/stats/summary`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                            "Content-Type": "application/json",
+                        },
+                    },
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch statistics");
+                }
+
+                const data = await response.json();
+
+                if (data.success && data.stats) {
+                    dashboardStats = data.stats;
+                } else {
+                    dashboardStats = computeDashboardStatsLocally(); // fallback
+                }
+            } catch (error) {
+                console.error("Error loading stats:", error);
+            }
+
+            localStorage.setItem("cachedDashboardStats", JSON.stringify(dashboardStats));
+            updateDashboardCards(dashboardStats);
+        }
+
+        // ============================================
+        // UPDATE DASHBOARD CARDS - FIXED
+        // ============================================
+        function updateDashboardCards(stats) {
+            if (!stats) {
+                console.warn("No stats provided to updateDashboardCards");
+                return;
+            }
+
+            // Update total events
+            const totalEventsEl = document.getElementById("total-events-count");
+            if (totalEventsEl) {
+                totalEventsEl.textContent = stats.total_events || 0;
+            }
+
+            // Update upcoming events
+            const upcomingEventsEl = document.getElementById("upcoming-events-count");
+            if (upcomingEventsEl) {
+                upcomingEventsEl.textContent = stats.upcoming_count || 0;
+            }
+
+            // Update approved count
+            const approvedEl = document.getElementById("approved-events-count");
+            if (approvedEl) {
+                approvedEl.textContent = stats.approved_count || 0;
+            }
+
+            // Update pending count
+            const pendingEl = document.getElementById("pending-events-count");
+            if (pendingEl) {
+                pendingEl.textContent = stats.pending_count || 0;
+            }
+        }
+
+        // ============================================
+        // DISPLAY UPCOMING EVENTS - USING IDS
+        // ============================================
+        function displayUpcomingEvents() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            // Filter for upcoming: pending or approved, and not yet past date
+            const upcomingEvents = allEvents.filter((event) => {
+                const eventDate = new Date(event.event_date);
+                return (
+                    (event.status === "Pending" || event.status === "Approved") &&
+                    eventDate >= today
+                );
+            });
+
+            const tbody = document.getElementById("upcoming-events-tbody");
+            if (!tbody) {
+                console.error("Upcoming events table body not found");
+                return;
+            }
+
+            if (upcomingEvents.length === 0) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="5" style="text-align: center; padding: 2rem;">
+                            No upcoming events
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = upcomingEvents
+                .map(
+                    (event) => `
+                    <tr data-event-id="${event.id}">
+                        <td>${escapeHtml(event.client_name || "N/A")}</td>
+                        <td>${escapeHtml(event.event_type || "N/A")}</td>
+                        <td>${formatDate(event.event_date)}</td>
+                        <td><span class="status status-${event.status.toLowerCase()}">${event.status}</span></td>
+                        <td>
+                            <button class="view-btn" onclick="LandingPageModule.viewEvent(${event.id})">View</button>
+                        </td>
+                    </tr>
+                `
+                )
+                .join("");
+
+            console.log(`✅ Displayed ${upcomingEvents.length} upcoming events`);
+        }
+
+        // ============================================
+        // DISPLAY PAST EVENTS (Auto-Complete old ones)
+        // ============================================
+        async function displayPastEvents() {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
+            // Auto-update outdated events to Completed
+            const outdatedEvents = allEvents.filter((event) => {
+                const eventDate = new Date(event.event_date);
+                return (
+                    (event.status === "Pending" || event.status === "Approved") &&
+                    eventDate < today
+                );
+            });
+
+            for (const event of outdatedEvents) {
+                await markEventAsCompleted(event.id);
+                event.status = "Completed"; // Reflect in UI
+            }
+
+            // Now show all completed events
+            const pastEvents = allEvents.filter(
+                (event) => event.status === "Completed"
+            );
+
+            const tbody = document.getElementById("past-events-tbody");
+            if (!tbody) return;
+
+            if (pastEvents.length === 0) {
+                tbody.innerHTML = `
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 2rem;">
+                        No past events
+                    </td>
+                </tr>`;
+                return;
+            }
+
+            tbody.innerHTML = pastEvents
+                .map(
+                    (event) => `
+                <tr data-event-id="${event.id}">
+                    <td>${escapeHtml(event.client_name || "N/A")}</td>
+                    <td>${escapeHtml(event.event_type || "N/A")}</td>
+                    <td>${formatDate(event.event_date)}</td>
+                    <td><span class="status status-${event.status.toLowerCase()}">${event.status}</span></td>
+                    <td>
+                        <button class="view-btn" onclick="LandingPageModule.viewEvent(${event.id})">View</button>
+                    </td>
+                </tr>`
+                )
+                .join("");
+        }
+
+        // ============================================
+        // MARK EVENT AS COMPLETED (PUT request)
+        // ============================================
+        async function markEventAsCompleted(eventId) {
+            try {
+                const token = getAuthToken();
+                const response = await fetch(`${API_BASE}/admin/event-plans/review/${eventId}`, {
+                    method: "PUT",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        status: "Completed",
+                        remarks: "Automatically marked as completed after event date"
+                    }),
+                });
+
+                if (!response.ok) throw new Error("Failed to update event status");
+
+                const data = await response.json();
+                if (!data.success) {
+                    console.log(`Event ${eventId} marked as completed`);
+                    await loadDashboardStats();
+                } 
+            } catch (err) {
+                console.error("Error marking event completed:", err);
+            }
+        }
+
+        // ============================================
+        // VIEW EVENT DETAILS
+        // ============================================
+        async function viewEvent(eventId) {
+            try {
+                console.log("Viewing event:", eventId);
+                currentEventId = eventId;
+
+                const token = getAuthToken();
+                const response = await fetch(
+                    `${API_BASE}/admin/event-plans/${eventId}`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                        },
+                    },
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to fetch event details");
+                }
+
+                const data = await response.json();
+
+                if (data.success && data.event) {
+                    displayEventModal(data.event);
+                }
+            } catch (error) {
+                console.error("Error viewing event:", error);
+                showNotification("Failed to load event details", "error");
+            }
+        }
+
+        // ============================================
+        // DISPLAY EVENT IN MODAL
+        // ============================================
+        function displayEventModal(event) {
+            const modal = document.getElementById("event-modal");
+            const modalBody = modal.querySelector(".modal-body");
+
+            if (!modalBody) return;
+
+            // Parse event segments if it's a JSON string
+            let segments = [];
+            if (typeof event.event_segments === "string") {
+                try {
+                    segments = JSON.parse(event.event_segments);
+                } catch (e) {
+                    console.error("Failed to parse event segments:", e);
+                }
+            } else if (Array.isArray(event.event_segments)) {
+                segments = event.event_segments;
+            }
+
+            modalBody.innerHTML = `
+        <div class="event-details">
+            <div class="detail-row">
+                <strong>Client Name:</strong>
+                <span>${escapeHtml(event.client_name)}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Partner Name:</strong>
+                <span>${escapeHtml(event.partner_name || "N/A")}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Event Type:</strong>
+                <span>${escapeHtml(event.event_type)}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Package:</strong>
+                <span>${escapeHtml(event.package || "N/A")}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Event Date:</strong>
+                <span>${formatDate(event.event_date)}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Guest Count:</strong>
+                <span>${event.guest_count || 0}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Venue:</strong>
+                <span>${escapeHtml(event.venue || "N/A")}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Budget:</strong>
+                <span>₱${formatNumber(event.budget || 0)}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Status:</strong>
+                <span class="status status-${event.status.toLowerCase()}">${event.status}</span>
+            </div>
+            <div class="detail-row">
+                <strong>Submitted By:</strong>
+                <span>${escapeHtml(event.user_name || "Unknown")} (${escapeHtml(event.user_email || "")})</span>
+            </div>
+            ${
+                event.remarks
+                    ? `
+                <div class="detail-row">
+                    <strong>Remarks:</strong>
+                    <span>${escapeHtml(event.remarks)}</span>
+                </div>
+            `
+                    : ""
+            }
+        </div>
+    `;
+
+            // Show/hide approve/reject buttons based on status
+            const approveBtn = modal.querySelector(".approve");
+            const rejectBtn = modal.querySelector(".reject");
+
+            if (event.status === "Pending") {
+                approveBtn.style.display = "inline-block";
+                rejectBtn.style.display = "inline-block";
+            } else {
+                approveBtn.style.display = "none";
+                rejectBtn.style.display = "none";
+            }
+
+            // Show modal
+            modal.style.display = "block";
+        }
+
+        // ============================================
+        // APPROVE EVENT
+        // ============================================
+        async function approveEvent() {
+            if (!currentEventId) return;
+
+            const remarks = prompt("Enter approval remarks (optional):");
+
+            try {
+                const token = getAuthToken();
+                const response = await fetch(
+                    `${API_BASE}/admin/event-plans/review/${currentEventId}`,
+                    {
+                        method: "PUT",
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                        },
+                        body: JSON.stringify({
+                            status: "Approved",
+                            remarks: remarks || "Approved by admin",
+                        }),
+                    },
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to approve event");
+                }
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showNotification("Event approved successfully", "success");
+                    closeModal();
+                    loadEvents(true);
+                    loadDashboardStats(true);
+                }
+            } catch (error) {
+                console.error("Error approving event:", error);
+                showNotification("Failed to approve event", "error");
+            }
+        }
+
+        // ============================================
+        // REJECT EVENT
+        // ============================================
+        async function rejectEvent() {
+            if (!currentEventId) return;
+
+            const remarks = prompt("Enter rejection reason (required):");
+            if (!remarks) {
+                showNotification("Rejection reason is required", "warning");
+                return;
+            }
+
+            try {
+                const token = getAuthToken();
+                const response = await fetch(
+                    `${API_BASE}/admin/event-plans/review/${currentEventId}`,
+                    {
+                        method: "PUT",
+                        headers: {
+                            Authorization: `Bearer ${token}`,
+                            "Content-Type": "application/json",
+                            Accept: "application/json",
+                        },
+                        body: JSON.stringify({
+                            status: "Rejected",
+                            remarks: remarks,
+                        }),
+                    },
+                );
+
+                if (!response.ok) {
+                    throw new Error("Failed to reject event");
+                }
+
+                const data = await response.json();
+
+                if (data.success) {
+                    showNotification("Event rejected", "success");
+                    closeModal();
+                    loadEvents(true);
+                    loadDashboardStats(true);
+                }
+            } catch (error) {
+                console.error("Error rejecting event:", error);
+                showNotification("Failed to reject event", "error");
+            }
+        }
+
+        function refreshData() {
+            console.log("🔄 Manual refresh requested");
+            loadEvents(true);
+            loadDashboardStats(true);
+        }
+
+        // ============================================
+        // CLOSE MODAL
+        // ============================================
+        function closeModal() {
+            const modal = document.getElementById("event-modal");
+            if (modal) {
+                modal.style.display = "none";
+            }
+        }
+
+        // ============================================
+        // UTILITY FUNCTIONS
+        // ============================================
+        function formatDate(dateString) {
+            if (!dateString) return "N/A";
+            const date = new Date(dateString);
+            const options = { year: "numeric", month: "long", day: "numeric" };
+            return date.toLocaleDateString("en-US", options);
+        }
+
+        function formatNumber(num) {
+            return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+
+        function escapeHtml(text) {
+            if (!text) return "";
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showNotification(message, type = "info") {
+            const notification = document.createElement("div");
+            notification.className = `notification notification-${type}`;
+            notification.textContent = message;
+
+            notification.style.cssText = `
+                position: fixed;
+                top: 20px;
+                right: 20px;
+                padding: 15px 20px;
+                background: ${type === "error" ? "#f44336" : type === "success" ? "#4CAF50" : "#2196F3"};
+                color: white;
+                border-radius: 4px;
+                box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+                z-index: 10000;
+                animation: slideIn 0.3s ease-out;
+            `;
+
+            document.body.appendChild(notification);
+
+            setTimeout(() => {
+                notification.style.animation = "slideOut 0.3s ease-out";
+                setTimeout(() => notification.remove(), 300);
+            }, 3000);
+        }
+
+        // ============================================
+        // PUBLIC API
+        // ============================================
+        return {
+            init,
+            viewEvent,
+            approveEvent,
+            rejectEvent,
+            loadEvents,
+            closeModal,
+            refreshUI,
+            refreshData,
+            hasData: () => allEvents.length > 0,
+            getEventCount: () => allEvents.length
+        };
+    })();
+
+    window.__LandingPageModuleInstance = window.LandingPageModule;
+}
+
+
+// ============================================
+// AUTO-INITIALIZATION
+// ============================================
+
+(function initializeLandingPage() {
+    if (window.__LandingPageAutoInit) return;
+    window.__LandingPageAutoInit = true;
+
+    const observer = new MutationObserver((mutations) => {
+        mutations.forEach((mutation) => {
+            if (mutation.type === 'attributes' && mutation.attributeName === 'data-page') {
+                const currentPage = document.body.getAttribute('data-page');
+                if (currentPage === 'LandingPage' && window.LandingPageModule) {
+                    console.log('🎯 Landing Page detected - refreshing events');
+                    setTimeout(() => {
+                        window.LandingPageModule.loadEvents(true);
+                        window.LandingPageModule.loadDashboardStats(true);
+                    }, 300);
+                }
+            }
+        });
+    });
+
+    observer.observe(document.body, {
+        attributes: true,
+        attributeFilter: ['data-page']
+    });
+
+    const isLandingPage = document.body.getAttribute("data-page") === "LandingPage";
+    if (isLandingPage && window.LandingPageModule) {
+        if (document.readyState === "loading") {
+            document.addEventListener("DOMContentLoaded", () => {
+                window.LandingPageModule.init();
+            });
+        } else {
+            window.LandingPageModule.init();
+        }
     }
-  }
-});
+})();

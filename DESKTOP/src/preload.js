@@ -47,3 +47,11 @@ contextBridge.exposeInMainWorld('systemAPI', {
   release: () => os.release(),
   arch: () => os.arch()
 })
+
+let sharedData = {};
+
+contextBridge.exposeInMainWorld('store', {
+  set: (key, value) => { sharedData[key] = value },
+  get: (key) => sharedData[key],
+  clear: () => { sharedData = {} }
+});
