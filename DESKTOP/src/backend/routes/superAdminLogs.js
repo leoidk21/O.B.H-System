@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../db');
-const { authenticateToken, requireSuperAdmin } = require('./middleware/auth');
+const { authenticateToken, requireSuperAdmin } = require('./middleware/super-admin-auth');
 const router = express.Router();
 
 // GET /api/superadmin/logs - View all admin logs

@@ -28,7 +28,7 @@ app.use(express.json());
 app.use((req, res, next) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
   if (req.headers.authorization) {
-    console.log("  🔐 Has Authorization header");
+    console.log("Has Authorization header");
   }
   next();
 });
@@ -36,12 +36,9 @@ app.use((req, res, next) => {
 // ------------------------------
 // API ROUTES
 // ------------------------------
-console.log("📦 Loading routes...");
-
-// FIXED: Remove duplicate auth route
-app.use("/api/auth", require("./routes/auth"));
-app.use("/api/admin", require("./routes/admin"));
-app.use("/api/superadmin", require("./routes/superAdmin"));
+app.use("/api/auth", require("./routes/regularAdminAuth"));
+app.use("/api/admin", require("./routes/regularAdminLogs"));
+app.use("/api/superadmin", require("./routes/superAdminLogs"));
 app.use("/api", require("./routes/mobile-users"));
 app.use("/api/event-plans", require("./routes/event-plan"));
 app.use("/api/admin/event-plans", require("./routes/event-auth"));
@@ -58,7 +55,7 @@ app.get("/api/test", (req, res) => {
 // Health check endpoint
 // ------------------------------
 app.get("/api", (req, res) => {
-  console.log("🏓 Health check hit");
+  console.log(" Health check hit");
   res.json({ 
     message: "API is running",
     timestamp: new Date().toISOString()
@@ -75,7 +72,7 @@ app.use(express.static(path.join(__dirname, "../")));
 // ------------------------------
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) {
-    console.log(`❌ 404 API: ${req.method} ${req.originalUrl}`);
+    console.log(`404 API: ${req.method} ${req.originalUrl}`);
     res.status(404).json({
       error: "API endpoint not found",
       path: req.originalUrl
@@ -90,7 +87,7 @@ app.use((req, res) => {
 // Global error handler - FIXED
 // ------------------------------
 app.use((err, req, res, next) => {
-  console.error("💥 Global Error Handler:", err);
+  console.error("Global Error Handler:", err);
   res.status(500).json({
     error: "Internal server error",
     message: process.env.NODE_ENV === 'development' ? err.message : 'Something went wrong'
@@ -115,8 +112,8 @@ app.listen(PORT, "0.0.0.0", () => {
 // ------------------------------
 pool.query("SELECT NOW()", (err, res) => {
   if (err) {
-    console.error("❌ Database connection error:", err);
+    console.error("Database connection error:", err);
   } else {
-    console.log("✅ Database connected:", res.rows[0]);
+    console.log("Database connected:", res.rows[0]);
   }
 });

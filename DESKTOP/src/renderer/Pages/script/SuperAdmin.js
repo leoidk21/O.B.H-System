@@ -75,39 +75,75 @@ function displayLogs(logs) {
     const tbody = document.getElementById("logsTableBody");
 
     if (logs.length === 0) {
-        tbody.innerHTML =
-            '<tr><td colspan="6" style="text-align: center;">No logs found</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="6" style="text-align: center;">No logs found</td></tr>';
         return;
     }
 
-    tbody.innerHTML = logs
-        .map((log) => {
-            const date = new Date(log.timestamp).toLocaleString();
-            const actionClass = log.action.includes("CREATE")
-                ? "badge-create"
-                : log.action.includes("UPDATE")
-                  ? "badge-update"
-                  : log.action.includes("DELETE")
-                    ? "badge-delete"
-                    : "badge-view";
+    tbody.innerHTML = logs.map((log) => {
+        const date = new Date(log.timestamp).toLocaleString();
+        const actionClass = getActionClass(log.action);
+        
+        // Parse details for better display
+        let displayDetails = 'No details';
+        try {
+            const details = typeof log.details === 'string' ? JSON.parse(log.details) : log.details;
+            
+            if (log.action.includes('APPROVE_EVENT') || log.action.includes('REJECT_EVENT')) {
+                displayDetails = `
+                    Event: ${details.eventName || 'N/A'}<br>
+                    Type: ${details.eventType || 'N/A'}<br>
+                    Client: ${details.clientName || 'N/A'}<br>
+                    Remarks: ${details.remarks || 'No remarks'}
+                `;
+            } else {
+                displayDetails = JSON.stringify(details, null, 2);
+            }
+        } catch (e) {
+            displayDetails = log.details || 'No details';
+        }
 
-            return `
-        <tr>
-        <td>${date}</td>
-        <td>${log.first_name} ${log.last_name}<br><small>${log.email}</small></td>
-        <td><span class="badge ${actionClass}">${log.action}</span></td>
-        <td>${log.target_page}</td>
-        <td>${log.ip_address || "N/A"}</td>
-        <td><button class="btn-small btn-primary" onclick='showDetails(${JSON.stringify(log.details)})'>View</button></td>
-        </tr>
-    `;
-        })
-        .join("");
+        return `
+            <tr>
+                <td>${date}</td>
+                <td>${log.first_name} ${log.last_name}<br><small>${log.email}</small></td>
+                <td><span class="badge ${actionClass}">${log.action}</span></td>
+                <td>${log.target_page}</td>
+                <td>${log.ip_address || "N/A"}</td>
+                <td><button class="btn-small btn-primary" onclick='showEventDetails(${JSON.stringify(log.details)})'>View Details</button></td>
+            </tr>
+        `;
+    }).join("");
 }
 
 // Show details modal
-function showDetails(details) {
-    alert(JSON.stringify(details, null, 2));
+function showEventDetails(details) {
+    try {
+        const parsedDetails = typeof details === 'string' ? JSON.parse(details) : details;
+        
+        if (parsedDetails.eventId) {
+            let message = `Event ID: ${parsedDetails.eventId}\n`;
+            if (parsedDetails.eventName) message += `Event Name: ${parsedDetails.eventName}\n`;
+            if (parsedDetails.eventType) message += `Event Type: ${parsedDetails.eventType}\n`;
+            if (parsedDetails.clientName) message += `Client: ${parsedDetails.clientName}\n`;
+            if (parsedDetails.remarks) message += `Remarks: ${parsedDetails.remarks}\n`;
+            if (parsedDetails.timestamp) message += `Time: ${new Date(parsedDetails.timestamp).toLocaleString()}`;
+            
+            alert(message);
+        } else {
+            alert(JSON.stringify(parsedDetails, null, 2));
+        }
+    } catch (e) {
+        alert(details);
+    }
+}
+
+function getActionClass(action) {
+    if (action.includes('APPROVE')) return 'badge-success';
+    if (action.includes('REJECT')) return 'badge-danger';
+    if (action.includes('CREATE')) return 'badge-create';
+    if (action.includes('UPDATE')) return 'badge-update';
+    if (action.includes('DELETE')) return 'badge-delete';
+    return 'badge-view';
 }
 
 // Update pagination

@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../db');
-const { authenticateToken, requireAdmin, auditLog, logAction } = require('./middleware/auth');
+const { authenticateToken, requireAdmin, auditLog, logAction } = require('./middleware/super-admin-auth');
 const router = express.Router();
 
 // GET /api/admin/me → current logged-in admin
@@ -125,6 +125,27 @@ router.post('/qr-code', authenticateToken, requireAdmin, auditLog('QR Code', 'GE
     console.error(err.message);
     res.status(500).json({ error: "Server error" });
   }
+});
+
+// POST /api/admin/log-action - Log admin actions for super admin monitoring
+router.post('/log-action', authenticateToken, requireAdmin, async (req, res) => {
+    try {
+        const { action, target_page, details } = req.body;
+        const adminId = req.user.id;
+        const ipAddress = req.ip || req.connection.remoteAddress;
+
+        // Insert into admin_logs table
+        await pool.query(
+            `INSERT INTO admin_logs (admin_id, action, target_page, details, ip_address)
+             VALUES ($1, $2, $3, $4, $5)`,
+            [adminId, action, target_page, JSON.stringify(details), ipAddress]
+        );
+
+        res.json({ success: true, message: "Action logged successfully" });
+    } catch (err) {
+        console.error("Log action error:", err.message);
+        res.status(500).json({ error: "Failed to log action" });
+    }
 });
 
 module.exports = router;

@@ -61,10 +61,16 @@ if (window.__LandingPageModuleInstance) {
             isInitialized = true;
         }
 
+        function normalizeDate(d) {
+            const dt = new Date(d);
+            dt.setHours(0,0,0,0);
+            return dt;
+        }
+
         function refreshUI() {
             displayUpcomingEvents();
             displayPastEvents();
-            updateDashboardCards(dashboardStats); // ADD THIS: Refresh stats display
+            updateDashboardCards(dashboardStats);
         }
 
         // ============================================
@@ -113,16 +119,32 @@ if (window.__LandingPageModuleInstance) {
             return hasCachedData;
         }
 
+        // ============================================
+        // COMPUTE DASHBOARD STATS LOCALLY
+        // ============================================
         function computeDashboardStatsLocally() {
+            if (!Array.isArray(allEvents)) return {
+                total_events: 0,
+                pending_count: 0,
+                approved_count: 0,
+                completed_count: 0,
+                upcoming_count: 0,
+            };
+
+            // Normalize today to midnight
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+
             const total = allEvents.length;
             const pending = allEvents.filter(e => e.status === "Pending").length;
             const approved = allEvents.filter(e => e.status === "Approved").length;
             const completed = allEvents.filter(e => e.status === "Completed").length;
 
-            // “Upcoming” = Pending + Approved with future dates
+            // Upcoming = pending + approved with event_date >= today
             const upcoming = allEvents.filter(e => {
-                const date = new Date(e.event_date);
-                return date >= new Date() && ["Pending", "Approved"].includes(e.status);
+                const eventDate = new Date(e.event_date);
+                eventDate.setHours(0, 0, 0, 0);
+                return eventDate >= today && ["Pending", "Approved"].includes(e.status);
             }).length;
 
             return {
@@ -273,16 +295,11 @@ if (window.__LandingPageModuleInstance) {
         // DISPLAY UPCOMING EVENTS - USING IDS
         // ============================================
         function displayUpcomingEvents() {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
+            const today = normalizeDate(new Date());
 
-            // Filter for upcoming: pending or approved, and not yet past date
             const upcomingEvents = allEvents.filter((event) => {
-                const eventDate = new Date(event.event_date);
-                return (
-                    (event.status === "Pending" || event.status === "Approved") &&
-                    eventDate >= today
-                );
+                const eventDate = normalizeDate(event.event_date);
+                return (event.status === "Pending" || event.status === "Approved") && eventDate >= today;
             });
 
             const tbody = document.getElementById("upcoming-events-tbody");
@@ -293,59 +310,65 @@ if (window.__LandingPageModuleInstance) {
 
             if (upcomingEvents.length === 0) {
                 tbody.innerHTML = `
-                    <tr>
-                        <td colspan="5" style="text-align: center; padding: 2rem;">
-                            No upcoming events
-                        </td>
-                    </tr>
-                `;
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 2rem;">No upcoming events</td>
+                </tr>`;
                 return;
             }
 
-            tbody.innerHTML = upcomingEvents
-                .map(
-                    (event) => `
-                    <tr data-event-id="${event.id}">
-                        <td>${escapeHtml(event.client_name || "N/A")}</td>
-                        <td>${escapeHtml(event.event_type || "N/A")}</td>
-                        <td>${formatDate(event.event_date)}</td>
-                        <td><span class="status status-${event.status.toLowerCase()}">${event.status}</span></td>
-                        <td>
-                            <button class="view-btn" onclick="LandingPageModule.viewEvent(${event.id})">View</button>
-                        </td>
-                    </tr>
-                `
-                )
-                .join("");
+            tbody.innerHTML = upcomingEvents.map(event => `
+                <tr data-event-id="${event.id}">
+                <td>${escapeHtml(event.client_name || "N/A")}</td>
+                <td>${escapeHtml(event.event_type || "N/A")}</td>
+                <td>${formatDate(event.event_date)}</td>
+                <td><span class="status status-${event.status.toLowerCase()}">${event.status}</span></td>
+                <td><button class="view-btn" onclick="LandingPageModule.viewEvent(${event.id})">View</button></td>
+                </tr>
+            `).join("");
 
-            console.log(`✅ Displayed ${upcomingEvents.length} upcoming events`);
+            console.log(` Displayed ${upcomingEvents.length} upcoming events`);
         }
 
         // ============================================
         // DISPLAY PAST EVENTS (Auto-Complete old ones)
         // ============================================
         async function displayPastEvents() {
-            const today = new Date();
-            today.setHours(0, 0, 0, 0);
+            const today = normalizeDate(new Date());
 
-            // Auto-update outdated events to Completed
-            const outdatedEvents = allEvents.filter((event) => {
-                const eventDate = new Date(event.event_date);
-                return (
-                    (event.status === "Pending" || event.status === "Approved") &&
-                    eventDate < today
-                );
+            // find events that are past-date and not yet Completed
+            const outdated = allEvents.filter(event => {
+                const eventDate = normalizeDate(event.event_date);
+                return eventDate < today && (event.status === "Pending" || event.status === "Approved");
             });
 
-            for (const event of outdatedEvents) {
-                await markEventAsCompleted(event.id);
-                event.status = "Completed"; // Reflect in UI
+            if (outdated.length > 0) {
+                console.log(`Found ${outdated.length} outdated events — marking Completed...`);
+
+                // Option A: update server in parallel
+                const promises = outdated.map(ev => markEventAsCompleted(ev.id));
+                const results = await Promise.all(promises);
+
+                // Update local statuses for those that succeeded
+                for (let i = 0; i < outdated.length; i++) {
+                if (results[i]) {
+                    const id = outdated[i].id;
+                    const local = allEvents.find(e => e.id === id);
+                    if (local) local.status = "Completed";
+                } else {
+                    // if server failed, we keep the local status unchanged
+                }
+                }
+
+                // persist cache
+                localStorage.setItem("cachedEvents", JSON.stringify(allEvents));
+                if (window.store) window.store.set("events", allEvents);
+
+                // refresh stats after server sync
+                await loadDashboardStats(true);
             }
 
-            // Now show all completed events
-            const pastEvents = allEvents.filter(
-                (event) => event.status === "Completed"
-            );
+            // Now render all completed events
+            const pastEvents = allEvents.filter(event => event.status === "Completed");
 
             const tbody = document.getElementById("past-events-tbody");
             if (!tbody) return;
@@ -353,56 +376,58 @@ if (window.__LandingPageModuleInstance) {
             if (pastEvents.length === 0) {
                 tbody.innerHTML = `
                 <tr>
-                    <td colspan="5" style="text-align: center; padding: 2rem;">
-                        No past events
-                    </td>
+                    <td colspan="5" style="text-align: center; padding: 2rem;">No past events</td>
                 </tr>`;
                 return;
             }
 
-            tbody.innerHTML = pastEvents
-                .map(
-                    (event) => `
+            tbody.innerHTML = pastEvents.map(event => `
                 <tr data-event-id="${event.id}">
-                    <td>${escapeHtml(event.client_name || "N/A")}</td>
-                    <td>${escapeHtml(event.event_type || "N/A")}</td>
-                    <td>${formatDate(event.event_date)}</td>
-                    <td><span class="status status-${event.status.toLowerCase()}">${event.status}</span></td>
-                    <td>
-                        <button class="view-btn" onclick="LandingPageModule.viewEvent(${event.id})">View</button>
-                    </td>
-                </tr>`
-                )
-                .join("");
+                <td>${escapeHtml(event.client_name || "N/A")}</td>
+                <td>${escapeHtml(event.event_type || "N/A")}</td>
+                <td>${formatDate(event.event_date)}</td>
+                <td><span class="status status-${event.status.toLowerCase()}">${event.status}</span></td>
+                <td><button class="view-btn" onclick="LandingPageModule.viewEvent(${event.id})">View</button></td>
+                </tr>
+            `).join("");
         }
-
+        
         // ============================================
         // MARK EVENT AS COMPLETED (PUT request)
         // ============================================
         async function markEventAsCompleted(eventId) {
             try {
-                const token = getAuthToken();
-                const response = await fetch(`${API_BASE}/admin/event-plans/review/${eventId}`, {
-                    method: "PUT",
-                    headers: {
-                        Authorization: `Bearer ${token}`,
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        status: "Completed",
-                        remarks: "Automatically marked as completed after event date"
-                    }),
-                });
+            const token = getAuthToken();
+            const response = await fetch(`${API_BASE}/admin/event-plans/review/${eventId}`, {
+                method: "PUT",
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    status: "Completed",
+                    remarks: "Automatically marked as completed after event date"
+                }),
+            });
 
-                if (!response.ok) throw new Error("Failed to update event status");
+            if (!response.ok) {
+                const text = await response.text().catch(()=>null);
+                throw new Error(`HTTP ${response.status} ${text || ''}`);
+            }
 
-                const data = await response.json();
-                if (!data.success) {
-                    console.log(`Event ${eventId} marked as completed`);
-                    await loadDashboardStats();
-                } 
+            console.log("Marking outdated:", outdated.map(e => e.client_name));
+
+            const data = await response.json();
+                if (data.success) {
+                console.log(`Event ${eventId} marked as Completed (server)`);
+                return true;
+            } else {
+                console.warn(`Server rejected completing event ${eventId}:`, data);
+                return false;
+            }
             } catch (err) {
                 console.error("Error marking event completed:", err);
+                return false;
             }
         }
 
@@ -498,7 +523,7 @@ if (window.__LandingPageModuleInstance) {
             </div>
             <div class="detail-row">
                 <strong>Status:</strong>
-                <span class="status status-${event.status.toLowerCase()}">${event.status}</span>
+                <span class="status status-${event.status.completed ? "completed" : event.status.toLowerCase()}">${event.status}</span>
             </div>
             <div class="detail-row">
                 <strong>Submitted By:</strong>
@@ -530,16 +555,14 @@ if (window.__LandingPageModuleInstance) {
             }
 
             // Show modal
-            modal.style.display = "block";
+            modal.style.display = "flex";
         }
 
-        // ============================================
+        // ============================================                     
         // APPROVE EVENT
         // ============================================
         async function approveEvent() {
             if (!currentEventId) return;
-
-            const remarks = prompt("Enter approval remarks (optional):");
 
             try {
                 const token = getAuthToken();
@@ -554,7 +577,7 @@ if (window.__LandingPageModuleInstance) {
                         },
                         body: JSON.stringify({
                             status: "Approved",
-                            remarks: remarks || "Approved by admin",
+                            remarks: "Approved by admin",
                         }),
                     },
                 );
@@ -567,9 +590,18 @@ if (window.__LandingPageModuleInstance) {
 
                 if (data.success) {
                     showNotification("Event approved successfully", "success");
+                    
+                    // Log the action for super admin monitoring
+                    await logAdminAction('APPROVE_EVENT', 'Events', {
+                        eventId: currentEventId,
+                        action: 'approved',
+                        remarks: "Approved by admin",
+                        timestamp: new Date().toISOString()
+                    });
+                    
                     closeModal();
-                    loadEvents(true);
-                    loadDashboardStats(true);
+                    await loadEvents(true);
+                    await loadDashboardStats(true);
                 }
             } catch (error) {
                 console.error("Error approving event:", error);
@@ -582,12 +614,6 @@ if (window.__LandingPageModuleInstance) {
         // ============================================
         async function rejectEvent() {
             if (!currentEventId) return;
-
-            const remarks = prompt("Enter rejection reason (required):");
-            if (!remarks) {
-                showNotification("Rejection reason is required", "warning");
-                return;
-            }
 
             try {
                 const token = getAuthToken();
@@ -602,7 +628,7 @@ if (window.__LandingPageModuleInstance) {
                         },
                         body: JSON.stringify({
                             status: "Rejected",
-                            remarks: remarks,
+                            remarks: "Rejected by admin",
                         }),
                     },
                 );
@@ -615,6 +641,15 @@ if (window.__LandingPageModuleInstance) {
 
                 if (data.success) {
                     showNotification("Event rejected", "success");
+                    
+                    // Log the action for super admin monitoring
+                    await logAdminAction('REJECT_EVENT', 'Events', {
+                        eventId: currentEventId,
+                        action: 'rejected',
+                        remarks: "Rejected by admin",
+                        timestamp: new Date().toISOString()
+                    });
+                    
                     closeModal();
                     loadEvents(true);
                     loadDashboardStats(true);
@@ -625,6 +660,31 @@ if (window.__LandingPageModuleInstance) {
             }
         }
 
+        // Helper function to log admin actions
+        async function logAdminAction(action, targetPage, details = {}) {
+            try {
+                const token = getAuthToken();
+                await fetch(`${API_BASE}/admin/log-action`, {
+                    method: "POST",
+                    headers: {
+                        Authorization: `Bearer ${token}`,
+                        "Content-Type": "application/json",
+                    },
+                    body: JSON.stringify({
+                        action: action,
+                        target_page: targetPage,
+                        details: details
+                    }),
+                });
+            } catch (error) {
+                console.error("Failed to log action:", error);
+                // Don't show error to user for logging failures
+            }
+        }
+
+        // ============================================
+        // REFRESH DATA
+        // ============================================
         function refreshData() {
             console.log("🔄 Manual refresh requested");
             loadEvents(true);
@@ -650,7 +710,7 @@ if (window.__LandingPageModuleInstance) {
             const options = { year: "numeric", month: "long", day: "numeric" };
             return date.toLocaleDateString("en-US", options);
         }
-
+        
         function formatNumber(num) {
             return num.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
         }

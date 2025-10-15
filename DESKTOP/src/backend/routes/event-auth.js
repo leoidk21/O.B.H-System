@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../db');
-const { authenticateToken: verifyAdminAuth } = require('./middleware/auth');
+const { authenticateToken: verifyAdminAuth } = require('./middleware/super-admin-auth');
 
 const router = express.Router();
 
@@ -9,8 +9,8 @@ const router = express.Router();
 // ============================================
 router.get('/', verifyAdminAuth, async (req, res) => {
   try {
-    console.log('📊 Admin fetching all events');
-    console.log('👤 Admin ID:', req.user.id);
+    console.log('Admin fetching all events');
+    console.log('Admin ID:', req.user.id);
     
     const result = await pool.query(
       `SELECT 
@@ -27,10 +27,10 @@ router.get('/', verifyAdminAuth, async (req, res) => {
         ep.budget,
         ep.e_signature,
         ep.status,
-        ep.submitted_at,        -- This exists
-        ep.reviewed_at,         -- This exists
-        ep.remarks,             -- This exists
-        ep.admin_id,            -- This exists
+        ep.submitted_at, 
+        ep.reviewed_at,
+        ep.remarks,
+        ep.admin_id,
         CONCAT(mu.first_name, ' ', mu.last_name) AS user_name,  -- Create full_name from first + last
         mu.email AS user_email
        FROM event_plans ep
@@ -38,7 +38,7 @@ router.get('/', verifyAdminAuth, async (req, res) => {
        ORDER BY ep.submitted_at DESC`
     );
     
-    console.log(`✅ Found ${result.rows.length} events`);
+    console.log(`Found ${result.rows.length} events`);
     
     // Explicitly set JSON content type
     res.setHeader('Content-Type', 'application/json');
@@ -51,7 +51,7 @@ router.get('/', verifyAdminAuth, async (req, res) => {
     });
     
   } catch (err) {
-    console.error('❌ Error fetching events for admin:', err);
+    console.error('Error fetching events for admin:', err);
     
     res.setHeader('Content-Type', 'application/json');
     return res.status(500).json({ 
@@ -67,7 +67,7 @@ router.get('/', verifyAdminAuth, async (req, res) => {
 // ============================================
 router.get('/pending', verifyAdminAuth, async (req, res) => {
   try {
-    console.log('📋 Fetching pending events');
+    console.log('Fetching pending events');
     
     const result = await pool.query(
       `SELECT 
@@ -96,7 +96,7 @@ router.get('/pending', verifyAdminAuth, async (req, res) => {
     });
     
   } catch (err) {
-    console.error('❌ Error fetching pending events:', err);
+    console.error('Error fetching pending events:', err);
     return res.status(500).json({ 
       success: false,
       error: 'Failed to fetch pending events'
@@ -110,7 +110,7 @@ router.get('/pending', verifyAdminAuth, async (req, res) => {
 router.get('/:id', verifyAdminAuth, async (req, res) => {
   try {
     const { id } = req.params;
-    console.log(`📄 Fetching event ID: ${id}`);
+    console.log(`Fetching event ID: ${id}`);
     
     const result = await pool.query(
       `SELECT 
@@ -155,7 +155,7 @@ router.get('/:id', verifyAdminAuth, async (req, res) => {
     });
     
   } catch (err) {
-    console.error('❌ Error fetching event:', err);
+    console.error('Error fetching event:', err);
     return res.status(500).json({
       success: false,
       error: 'Failed to fetch event'
@@ -172,50 +172,46 @@ router.put('/review/:id', verifyAdminAuth, async (req, res) => {
     const { status, remarks } = req.body;
     const adminId = req.user.id;
 
-    console.log(`📝 Reviewing event ${id}: ${status}`);
+    console.log(`Reviewing event ${id}: ${status}`);
 
-    const validStatuses = ['Approved', 'Rejected'];
+    const validStatuses = ['Approved', 'Rejected', 'Completed'];
     if (!validStatuses.includes(status)) {
-      return res.status(400).json({ 
+      return res.status(400).json({
         success: false,
-        error: 'Invalid status. Must be "Approved" or "Rejected"' 
+        error: 'Invalid status. Must be "Approved", "Rejected", or "Completed"',
       });
     }
 
     const result = await pool.query(
       `UPDATE event_plans
-       SET status = $1, 
-           remarks = $2, 
-           reviewed_at = NOW(), 
-           admin_id = $3,
-           updated_at = NOW()
+       SET 
+          status = $1, 
+          remarks = $2, 
+          reviewed_at = NOW(), 
+          admin_id = $3
        WHERE id = $4 
        RETURNING *`,
       [status, remarks, adminId, id]
     );
 
     if (result.rowCount === 0) {
-      return res.status(404).json({ 
+      return res.status(404).json({
         success: false,
-        error: 'Event not found' 
+        error: 'Event not found',
       });
     }
 
-    res.setHeader('Content-Type', 'application/json');
     return res.status(200).json({
       success: true,
       message: `Event ${status.toLowerCase()} successfully`,
       event: result.rows[0],
     });
-    
   } catch (error) {
     console.error('❌ Error reviewing event:', error);
-    
-    res.setHeader('Content-Type', 'application/json');
-    return res.status(500).json({ 
+    return res.status(500).json({
       success: false,
       error: 'Error reviewing event plan',
-      message: error.message 
+      message: error.message,
     });
   }
 });
@@ -225,35 +221,38 @@ router.put('/review/:id', verifyAdminAuth, async (req, res) => {
 // ============================================
 router.get('/stats/summary', verifyAdminAuth, async (req, res) => {
   try {
-    console.log('📊 Fetching dashboard statistics');
-    
+    console.log('📊 Fetching refined dashboard statistics...');
+
     const stats = await pool.query(`
       SELECT 
         COUNT(*) as total_events,
         COUNT(*) FILTER (WHERE status = 'Pending') as pending_count,
         COUNT(*) FILTER (WHERE status = 'Approved') as approved_count,
         COUNT(*) FILTER (WHERE status = 'Rejected') as rejected_count,
-        COUNT(*) FILTER (WHERE event_date >= CURRENT_DATE) as upcoming_count,
-        COUNT(*) FILTER (WHERE event_date < CURRENT_DATE) as past_count
-      FROM event_plans
+        COUNT(*) FILTER (WHERE status = 'Completed') as completed_count,
+        COUNT(*) FILTER (
+          WHERE (status = 'Pending' OR status = 'Approved')
+          AND event_date >= CURRENT_DATE
+        ) as upcoming_count,
+        COUNT(*) FILTER (WHERE status = 'Completed') as past_count
+      FROM event_plans;
     `);
-    
+
     res.setHeader('Content-Type', 'application/json');
     return res.status(200).json({
       success: true,
-      stats: stats.rows[0]
+      stats: stats.rows[0],
     });
-    
+
   } catch (error) {
     console.error('❌ Error fetching stats:', error);
-    
     res.setHeader('Content-Type', 'application/json');
     return res.status(500).json({
       success: false,
       error: 'Failed to fetch statistics',
-      message: error.message
+      message: error.message,
     });
   }
 });
 
-module.exports = router;
+module.exports = router; 
