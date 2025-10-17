@@ -308,3 +308,11 @@ body {
         gap: 15px;
     }
 }
+
+.schedule-content {
+    opacity: 0;
+    transition: opacity 0.3s ease;
+}
+.schedule-content.ready {
+    opacity: 1;
+}

@@ -3,10 +3,6 @@ const pageConfig = {
     path: '../Pages/LandingPage.html',
     title: 'Dashboard'
   },
-  EventPage: {
-    path: '../Pages/EventPage.html',
-    title: 'Events'
-  },
   SchedulePage: {
     path: '../Pages/SchedulePage.html',
     title: 'Schedule'
@@ -123,6 +119,8 @@ function navigateToPage(pageName) {
   document.body.setAttribute('data-page', pageName);
   
   const contentContainer = document.querySelector('.content-container');
+  contentContainer.classList.remove('loaded');
+
   if (contentContainer) {
     contentContainer.classList.add('loading');
     
@@ -135,46 +133,65 @@ function navigateToPage(pageName) {
   }
 }
 
-function loadPageContent(pageName) {
-    const page = pageConfig[pageName];
-    const contentContainer = document.querySelector('.content-container');
+async function loadPageContent(pageName) {
+  const page = pageConfig[pageName];
+  const contentContainer = document.querySelector('.content-container');
 
-    if (!page || !contentContainer) {
-        console.error(`Page "${pageName}" not found in pageConfig`);
-        return;
+  if (!page || !contentContainer) {
+    console.error(`Page "${pageName}" not found in pageConfig`);
+    return;
+  }
+
+  try {
+    const response = await fetch(page.path);
+    const html = await response.text();
+
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(html, "text/html");
+    const mainContent = doc.querySelector("#content, main, .page-content, body > *");
+    contentContainer.innerHTML = mainContent ? mainContent.innerHTML : html;
+    document.title = page.title;
+
+    console.log(`${pageName} content loaded`);
+
+    // --- Remove old page scripts ---
+    const oldScripts = document.querySelectorAll("script[data-page-script]");
+    oldScripts.forEach(s => s.remove());
+
+    // --- Determine which JS file to load for this page ---
+    const scriptMap = {
+      LandingPage: "../Pages/script/LandingPage.js",
+      SchedulePage: "../Pages/script/ScheduleController.js",
+      GuestPage: "../Pages/script/GuestPage.js",
+      BudgetPage: "../Pages/script/BudgetController.js",
+      ClientsPage: "../Pages/script/ClientsPage.js",
+    };
+
+    const scriptPath = scriptMap[pageName];
+    if (scriptPath) {
+      console.log(`Loading script for ${pageName}: ${scriptPath}`);
+      const script = document.createElement("script");
+      script.src = scriptPath;
+      script.dataset.pageScript = pageName; // tag it for cleanup
+      script.onload = () => console.log(`${pageName} script executed`);
+      document.body.appendChild(script);
     }
 
-    fetch(page.path)
-        .then(response => response.text())
-        .then(html => {
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(html, "text/html");
-            const mainContent = doc.querySelector("#content, main, .page-content");
-            contentContainer.innerHTML = mainContent ? mainContent.innerHTML : html;
-            document.title = page.title;
+    // CALL PAGE-SPECIFIC INITIALIZATION
+    if (pageName === "SchedulePage" && window.initSchedulePage) {
+        console.log("Calling SchedulePage initialization...");
+        setTimeout(() => {
+            window.initSchedulePage();
+        }, 200); // Small delay to ensure DOM is fully rendered
+    }
 
-            // ✅ IMPROVED: Handle Landing Page reinitialization
-            if (pageName === "LandingPage" && window.LandingPageModule) {
-                console.log("🎯 Loading Landing Page - initializing module");
-                
-                // Small delay to ensure DOM is fully rendered
-                setTimeout(() => {
-                    window.LandingPageModule.init();
-                }, 100);
-            }
+    // --- Optional per-page init hook ---
+    if (pageName === "AdminAccountPage" && typeof loadAdminProfile === "function") {
+      loadAdminProfile();
+    }
 
-            // Other page initializations
-            if (pageName === "AdminAccountPage") {
-                console.log("Initializing Admin Profile...");
-                if (typeof loadAdminProfile === "function") {
-                    loadAdminProfile();
-                } else {
-                    console.warn("loadAdminProfile function not found");
-                }
-            }
-        })
-        .catch(err => {
-            console.error(err);
-            contentContainer.innerHTML = `<p>Error loading ${page.title}</p>`;
-        });
+  } catch (err) {
+    console.error("Error loading page:", err);
+    contentContainer.innerHTML = `<p>Error loading ${page.title}</p>`;
+  }
 }

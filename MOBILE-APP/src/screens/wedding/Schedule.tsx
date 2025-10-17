@@ -4,71 +4,83 @@ import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, Text, View, Image, TouchableOpacity, ScrollView, Modal, TextInput, Platform, Button } from "react-native";
 import { widthPercentageToDP as wp, heightPercentageToDP as hp} from "react-native-responsive-screen";
 import colors from "../config/colors";
-import { RootStackParamList } from "../../screens/type";
 import { NavigationProp } from "@react-navigation/native";
 import { useNavigation } from "@react-navigation/native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
-import Svg, { Path } from "react-native-svg";
 import { Alert } from "react-native";
+
 
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
 import { useEvent } from "../../context/EventContext";
+import { RootStackParamList } from "../../screens/type";
+
+type EventSegment = {
+    name: string;
+    notes: string;
+    startTime: string;
+    endTime: string;
+};
 
 const Schedule = () => {
     const { eventData, updateEvent } = useEvent();
-
-    const formatEventDate = (dateString: string) => {
-    if (!dateString) return 'Date not set';
-    const date = new Date(dateString);
-        return date.toLocaleDateString('en-US', {
-        day: '2-digit',
-        month: '2-digit',
-        year: 'numeric'
-        });
-    };
     const navigation = useNavigation<NavigationProp<RootStackParamList>>();
-
     const eventSegments = eventData.schedule || [];
+    
+    // Main Modal States
     const [modalVisible, setModalVisible] = useState(false);
     const [inputValue, setInputValue] = useState('');
     const [inputValue2, setInputValue2] = useState('');
-    const [date, setDate] = useState<Date>(new Date());
+    const [startTime, setStartTime] = useState<Date>(new Date());
+    const [endTime, setEndTime] = useState<Date>(new Date());
+    const [startTimeSelected, setStartTimeSelected] = useState(false);
+    const [endTimeSelected, setEndTimeSelected] = useState(false);
+    const [timeType, setTimeType] = useState<"start" | "end">("start");
     const [showPicker, setShowPicker] = useState(false);
-    const [timeSelected, setTimeSelected] = useState(false);
-    const [mode, setMode] = useState<"date" | "time">("date");
-    const [dateSelected, setDateSelected] = useState(false);
 
-    const closeModal = () => {
-        setModalVisible(false);
+    // Edit Modal States
+    const [showEditModal, setShowEditModal] = useState(false);
+    const [segmentToEdit, setSegmentToEdit] = useState<number | null>(null);
+    const [editName, setEditName] = useState('');
+    const [editNotes, setEditNotes] = useState('');
+    const [editStartTime, setEditStartTime] = useState("");
+    const [editEndTime, setEditEndTime] = useState("");
+    const [editTempDate, setEditTempDate] = useState(new Date());
+    const [showEditPicker, setShowEditPicker] = useState(false);
+    const [editTimeType, setEditTimeType] = useState<"start" | "end">("start");
+
+    // Delete Modal States
+    const [showDeleteModal, setShowDeleteModal] = useState(false);
+    const [segmentToDelete, setSegmentToDelete] = useState<number | null>(null);
+
+    const formatEventDate = (dateString: string) => {
+        if (!dateString) return 'Date not set';
+        
+        const date = new Date(dateString);
+            return date.toLocaleDateString('en-US', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric'
+        });
+    };
+
+    const showMode = (currentMode: "date" | "time", type: "start" | "end") => {
+        setTimeType(type);
+        setShowPicker(true);
     };
 
     const onChange = (event: DateTimePickerEvent, selectedDate?: Date) => {
         if (event.type === "set" && selectedDate) {
-            setDate(selectedDate);
-
-            if (mode === "date") {
-                setDateSelected(true);
-            } else if (mode === "time") {
-                setTimeSelected(true);
+            if (timeType === "start") {
+                setStartTime(selectedDate);
+                setStartTimeSelected(true);
+            } else {
+                setEndTime(selectedDate);
+                setEndTimeSelected(true);
             }
         }
         setShowPicker(false);
     };
-
-    const showMode = (currentMode: "date" | "time") => {
-        setMode(currentMode);
-        setShowPicker(true);
-    };
-
-    type EventSegment = {
-        name: string;
-        notes: string;
-        time: string;
-    };
-    
-    const [showDeleteModal, setShowDeleteModal] = useState(false);
-    const [segmentToDelete, setSegmentToDelete] = useState<number | null>(null);
 
     const addEventSegment = (newSegment: EventSegment) => {
         const updatedSegments = [...eventSegments, newSegment];
@@ -86,50 +98,94 @@ const Schedule = () => {
         updateEvent('schedule', updatedSegments);
     };
 
-    const [segmentToEdit, setSegmentToEdit] = useState<number | null>(null);
-    const [editName, setEditName] = useState('');
-    const [editNotes, setEditNotes] = useState('');
-    const [showEditModal, setShowEditModal] = useState(false);
+    const openEditModal = (index: number) => {
+        const seg = eventSegments[index];
+        setSegmentToEdit(index);
+        setEditName(seg.name);
+        setEditStartTime(seg.startTime);
+        setEditEndTime(seg.endTime);
+        setEditNotes(seg.notes);
+        setShowEditModal(true);
+    };
 
-    const [showEditPicker, setShowEditPicker] = useState(false);
-    const [editTime, setEditTime] = useState("");
-    const [editTempDate, setEditTempDate] = useState(new Date());
+    const resetMainModal = () => {
+        setInputValue("");
+        setInputValue2("");
+        setStartTimeSelected(false);
+        setEndTimeSelected(false);
+        setModalVisible(false);
+    };
+
+    const resetEditModal = () => {
+        setShowEditModal(false);
+        setSegmentToEdit(null);
+        setEditName("");
+        setEditStartTime("");
+        setEditEndTime("");
+        setEditNotes("");
+    };
 
     return (
         <SafeAreaProvider>
             <SafeAreaView style={{ flex: 1 }}>
-                <LinearGradient
-                    colors={["#FFFFFF", "#f2e8e2ff"]}
-                    style={{ flex: 1 }}
-                >
+                <LinearGradient colors={["#FFFFFF", "#f2e8e2ff"]} style={{ flex: 1 }}>
+                    
                     {/* HEADER */}
-                    <View>
-                        <NavigationSlider headerTitle="Schedule" />
+                    <NavigationSlider headerTitle="Schedule" />
+                    
+                    {/* TITLE CONTENT */}
+                    <View style={styles.titleContainer}>
+                        <Text style={styles.titleText}>Event Schedule</Text>
+                        <View style={styles.dateContainer}>
+                            <Text style={styles.dateText}>
+                                {formatEventDate(eventData.event_date)}
+                            </Text>
+                        </View>
                     </View>
-                    {/* HEADER */}
 
-                    {/* MODAL */}
-                    <Modal
-                        visible={modalVisible}
-                        transparent={true}
-                        animationType="fade"
-                        onRequestClose={() => setModalVisible(false)}
-                        statusBarTranslucent={true}
-                    >
+                    {/* EVENT SEGMENTS */}
+                    {eventSegments.map((segment: EventSegment, index: number) => (
+                        <TouchableOpacity 
+                            key={index}
+                            onPress={() => {
+                                setSegmentToDelete(index);
+                                setShowDeleteModal(true);
+                            }}
+                        >
+                            <View style={styles.eventSegment}>
+                                <View style={styles.eventTimeFrame}>
+                                    <View style={styles.eventTimeCon}>
+                                        <Text style={styles.eventTimeText}>
+                                            {segment.startTime || "No Time"} - {segment.endTime || "No Time"}
+                                        </Text>
+                                    </View>
+                                    <View style={styles.eventNotesCon}>
+                                        <Text style={styles.eventSegmentText}>{segment.name}</Text>
+                                        <Text style={styles.eventNotesText}>{segment.notes}</Text>
+                                    </View>
+                                </View>
+                            </View>
+                        </TouchableOpacity>
+                    ))}
+
+                    {/* ADD SEGMENT BUTTON */}
+                    <View style={styles.buttonContainer}>
+                        <TouchableOpacity style={styles.button} onPress={() => setModalVisible(true)}>
+                            <Text style={styles.buttonText}>+</Text>
+                        </TouchableOpacity>
+                    </View>
+
+                    {/* MAIN MODAL - ADD SEGMENT */}
+                    <Modal visible={modalVisible} transparent animationType="fade" statusBarTranslucent>
                         <View style={styles.modalOverlay}>
                             <View style={styles.modalContainer}>
                                 <View style={styles.closeButtonContainer}>
                                     <Text style={styles.modalTitle}>Add Event Time Frame</Text>
-                                    <TouchableOpacity
-                                        style={styles.closeBtn}  
-                                        onPress={closeModal}
-                                    >
+                                    <TouchableOpacity onPress={resetMainModal}>
                                         <Text style={styles.closeButtonText}>&times;</Text>
                                     </TouchableOpacity>
                                 </View>
-                                <View style={styles.underline}></View>
-
-                                {/* DITO KA MUNA MAG START PLEASE LANG */}
+                                <View style={styles.underline} />
 
                                 <View style={styles.inputEvent}>
                                     <Text>Name</Text>
@@ -139,180 +195,113 @@ const Schedule = () => {
                                         onChangeText={setInputValue}
                                         placeholder="Enter Event Segment"
                                     />
-                                    {/* <Text>You typed: {inputValue}</Text> */}
                                 </View>
 
-                                <View style={styles.dateTimePickerContainer}>
-                                    {/* <Text>{date.toLocaleString()}</Text> */}
-                                    <View style={styles.dateTimeContainer}>
-                                        <TouchableOpacity onPress={() => showMode("time")}>
-                                            <Text style={styles.dateTimeText}>Time</Text>
-                                            <View style={styles.timePicker}> 
-                                                <Text>
-                                                    {timeSelected ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Select a time"}
-                                                </Text>
-                                                <Svg width="18" height="18" viewBox="0 0 16 17" fill="none">
-                                                    <Path d="M8 15.527C11.866 15.527 15 12.2829 15 8.2811C15 4.27928 11.866 1.03516 8 1.03516C4.13401 1.03516 1 4.27928 1 8.2811C1 12.2829 4.13401 15.527 8 15.527Z" stroke="black" stroke-width="1.5"/>
-                                                    <Path d="M8 5.38269V8.28107L9.75 10.0926" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                                </Svg>
-                                            </View>
-                                        </TouchableOpacity>
-                                    </View>
-
-                                    <View style={styles.inputNotesContainer}>
-                                        <Text>Notes</Text>
-                                        <TextInput
-                                            style={styles.inputNotes}
-                                            value={inputValue2}
-                                            onChangeText={setInputValue2}
-                                            multiline
-                                            textAlignVertical="top"
-                                            placeholder="The ceremony will take place at St. Patricks Chapel."
-                                        />
-                                    </View>
-
-                                    <View style={styles.saveButtonContainer}>
-                                        <TouchableOpacity 
-                                            style={styles.saveButton} 
-                                            onPress={() => {
-                                                if (!inputValue.trim()) {
-                                                    Alert.alert("Please input a name for the event segment.");
-                                                    return;
-                                                }
-                                                if (!timeSelected) {
-                                                    Alert.alert("Please select a time for the event segment.");
-                                                    return;
-                                                }
-                                                if (!inputValue2.trim()) {
-                                                    Alert.alert("Please include notes for the event segment.");
-                                                    return;
-                                                }
-
-                                                const newSegment = {
-                                                    name: inputValue,
-                                                    notes: inputValue2,
-                                                    time: timeSelected ? date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "",
-                                                };
-
-                                                addEventSegment(newSegment);
-                                                closeModal();
-
-                                                setInputValue("");
-                                                setInputValue2("");
-                                                // setDate(new Date());
-                                                // setDateSelected(false);
-                                                setTimeSelected(false);                             
-                                            }}
-                                        >
-                                            <Text style={styles.saveButtonText}>Add Segment</Text>
-                                        </TouchableOpacity>
-                                    </View>
-
-                                    {showPicker && (
-                                        <DateTimePicker
-                                            value={date}
-                                            mode={mode}
-                                            is24Hour={true}
-                                            display={Platform.OS === "ios" ? "spinner" : "default"}
-                                            onChange={onChange}
-                                        />
-                                    )}
-                                </View>
-                            </View>
-                        </View>
-                    </Modal>
-                    {/* MODAL */}
-
-                    {/* TITLE CONTENT */}
-                    <View style={styles.titleContainer}>
-                        <Text style={styles.titleText}>Event Schedule</Text>
-                    </View>
-
-                    <View>
-                        <View style={styles.dateContainer}>
-                            <Text style={styles.dateText}>
-                                {formatEventDate(eventData.event_date)}
-                            </Text>
-                        </View>
-                    </View>
-
-                    {/* EVENT SEGMENT */}
-                    {eventSegments.map((segment: EventSegment, index: number) => (
-                        <TouchableOpacity 
-                            key={index}
-                            activeOpacity={0}
-                            onPress={() => {
-                                setSegmentToDelete(index);
-                                setShowDeleteModal(true);
-                            }}
-                        >
-                        <View key={index} style={styles.eventSegment}>
-                            <View style={styles.eventTimeFrame}>
-                                <View style={styles.eventTimeCon}>
-                                    <Text style={styles.eventTimeText}>
-                                    {segment.time || "No Time"}
-                                    </Text>
-                                </View>
-                                <View style={styles.eventNotesCon}>
-                                    <Text style={styles.eventSegmentText}>{segment.name}</Text>
-                                    <Text style={styles.eventNotesText}>{segment.notes}</Text>
-                                </View>
-                            </View>
-                        </View>
-                        </TouchableOpacity>
-                    ))}
-                    {/* EVENT SEGMENT */}
-
-                    {/* DELETED SEGMENT */}
-                    <Modal
-                        transparent={true}
-                        animationType="fade"
-                        visible={showDeleteModal}
-                        statusBarTranslucent={true}
-                        onRequestClose={() => setShowDeleteModal(false)}
-                    >
-                        <View style={styles.modalBackground}>
-                            <View style={styles.deletedModalContainer}>
-                                <View
-                                    style={styles.warningModalContainer} 
-                                >
-                                    <Text style={styles.warningModalText}>
-                                        Do you want to make changes?
-                                    </Text>
-                                    <TouchableOpacity
-                                        style={styles.cancelButton}
-                                        onPress={() => setShowDeleteModal(false)}
-                                    >
-                                        <Text style={styles.cancelButtonText}>&times;</Text>
+                                <View style={styles.dateTimeContainer}>
+                                    <TouchableOpacity onPress={() => showMode("time", "start")}>
+                                        <Text style={styles.dateTimeText}>Start Time</Text>
+                                        <View style={styles.timePicker}> 
+                                            <Text>
+                                                {startTimeSelected ? startTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Select start time"}
+                                            </Text>
+                                        </View>
+                                    </TouchableOpacity>
+                                    
+                                    <TouchableOpacity onPress={() => showMode("time", "end")}>
+                                        <Text style={styles.dateTimeText}>End Time</Text>
+                                        <View style={styles.timePicker}> 
+                                            <Text>
+                                                {endTimeSelected ? endTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) : "Select end time"}
+                                            </Text>
+                                        </View>
                                     </TouchableOpacity>
                                 </View>
 
+                                <View style={styles.inputNotesContainer}>
+                                    <Text>Notes</Text>
+                                    <TextInput
+                                        style={styles.inputNotes}
+                                        value={inputValue2}
+                                        onChangeText={setInputValue2}
+                                        multiline
+                                        textAlignVertical="top"
+                                        placeholder="The ceremony will take place at St. Patricks Chapel."
+                                    />
+                                </View>
+
+                                <View style={styles.saveButtonContainer}>
+                                    <TouchableOpacity 
+                                        style={styles.saveButton} 
+                                        onPress={() => {
+                                            if (!inputValue.trim()) {
+                                                Alert.alert("Please input a name for the event segment.");
+                                                return;
+                                            }
+                                            if (!startTimeSelected || !endTimeSelected) {
+                                                Alert.alert("Please select both start and end times.");
+                                                return;
+                                            }
+                                            if (!inputValue2.trim()) {
+                                                Alert.alert("Please include notes for the event segment.");
+                                                return;
+                                            }
+
+                                            const newSegment = {
+                                                name: inputValue,
+                                                notes: inputValue2,
+                                                startTime: startTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                                                endTime: endTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+                                            };
+
+                                            addEventSegment(newSegment);
+                                            resetMainModal();
+                                        }}
+                                    >
+                                        <Text style={styles.saveButtonText}>Add Segment</Text>
+                                    </TouchableOpacity>
+                                </View>
+
+                                {showPicker && (
+                                    <DateTimePicker
+                                        value={timeType === "start" ? startTime : endTime}
+                                        mode="time"
+                                        is24Hour={false}
+                                        display={Platform.OS === "ios" ? "spinner" : "default"}
+                                        onChange={onChange}
+                                    />
+                                )}
+                            </View>
+                        </View>
+                    </Modal>
+
+                    {/* DELETE CONFIRMATION MODAL */}
+                    <Modal transparent animationType="fade" visible={showDeleteModal} statusBarTranslucent>
+                        <View style={styles.modalBackground}>
+                            <View style={styles.deletedModalContainer}>
+                                <View style={styles.warningModalContainer}>
+                                    <Text style={styles.warningModalText}>Do you want to make changes?</Text>
+                                    <TouchableOpacity onPress={() => setShowDeleteModal(false)}>
+                                        <Text style={styles.cancelButtonText}>&times;</Text>
+                                    </TouchableOpacity>
+                                </View>
                                 <View style={styles.updateDeleteModal}>
                                     <TouchableOpacity
                                         style={styles.updatemodalButton}
                                         onPress={() => {
                                             if (segmentToDelete !== null) {
-                                                const seg = eventSegments[segmentToDelete];
-                                                setSegmentToEdit(segmentToDelete);
-                                                setEditName(seg.name);
-                                                setEditTime(seg.time);
-                                                setEditNotes(seg.notes);
-                                                setShowEditModal(true);
+                                                openEditModal(segmentToDelete);
                                             }
-                                            setSegmentToDelete(null);
                                             setShowDeleteModal(false);
                                         }}
                                     >
                                         <Text style={styles.updatemodalButtonText}>Edit</Text>
                                     </TouchableOpacity>
-
                                     <TouchableOpacity
                                         style={styles.delmodalButton}
                                         onPress={() => {
-                                        if (segmentToDelete !== null) {
-                                            deleteEventSegment(segmentToDelete);
-                                        }
-                                            setSegmentToDelete(null);
+                                            if (segmentToDelete !== null) {
+                                                deleteEventSegment(segmentToDelete);
+                                            }
                                             setShowDeleteModal(false);
                                         }}
                                     >
@@ -322,45 +311,46 @@ const Schedule = () => {
                             </View>
                         </View>
                     </Modal>
-                    {/* DELETED SEGMENT */}
 
                     {/* EDIT MODAL */}
-                    <Modal
-                        statusBarTranslucent={true}
-                        transparent={true}
-                        animationType="slide"
-                        visible={showEditModal}
-                        onRequestClose={() => setShowEditModal(false)}
-                    >
-                    <View style={styles.modalBackground}>
-                        <View style={styles.editModalContainer}>
-                            <Text style={styles.editWarningModalText}>Edit Event Segment</Text>
+                    <Modal transparent animationType="slide" visible={showEditModal} statusBarTranslucent>
+                        <View style={styles.modalBackground}>
+                            <View style={styles.editModalContainer}>
+                                <Text style={styles.editWarningModalText}>Edit Event Segment</Text>
+                                
+                                <View style={styles.modalDivider}>
+                                    <View>
+                                        <Text style={styles.editText}>Event Name</Text>
+                                        <TextInput
+                                            style={styles.editInputName}
+                                            value={editName}
+                                            onChangeText={setEditName}
+                                        />
+                                    </View>
 
-                            <View style={styles.modalDivider}>
-                                <View>
-                                    <Text style={styles.editText}>Event Name</Text>
-                                    <TextInput
-                                        style={styles.editInputName}
-                                        value={editName}
-                                        onChangeText={setEditName}
-                                        // placeholder="Type here..."
-                                    />
-                                </View>
+                                    <View>
+                                        <View style={styles.editTimeRow}>
+                                            <TouchableOpacity onPress={() => { setEditTimeType("start"); setShowEditPicker(true); }}>
+                                                <View style={styles.editStartTimeContainer}>
+                                                    <Text style={styles.timeLabel}>Start: {editStartTime || "Select"}</Text>
+                                                </View>
+                                            </TouchableOpacity>
+                                            <TouchableOpacity onPress={() => { setEditTimeType("end"); setShowEditPicker(true); }}>
+                                                <View style={styles.editEndTimeContainer}>
+                                                    <Text style={styles.timeLabel}>End: {editEndTime || "Select"}</Text>
+                                                </View>
+                                            </TouchableOpacity>
+                                        </View>
+                                    </View>
 
-                                <View>
-                                    <Text style={styles.editText}>Segment Time</Text>
-                                    <View style={styles.editTimeContainer}>
-                                        <TouchableOpacity 
-                                            onPress={() => setShowEditPicker(true)}
-                                        >
-                                            <Text>
-                                                {editTime || "Select Time"}
-                                            </Text>
-                                        </TouchableOpacity>
-                                        <Svg width="18" height="18" viewBox="0 0 16 17" fill="none">
-                                            <Path d="M8 15.527C11.866 15.527 15 12.2829 15 8.2811C15 4.27928 11.866 1.03516 8 1.03516C4.13401 1.03516 1 4.27928 1 8.2811C1 12.2829 4.13401 15.527 8 15.527Z" stroke="black" stroke-width="1.5"/>
-                                            <Path d="M8 5.38269V8.28107L9.75 10.0926" stroke="black" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-                                        </Svg>
+                                    <View>
+                                        <Text style={styles.editText}>Notes</Text>
+                                        <TextInput
+                                            multiline
+                                            style={styles.editInputNotes}
+                                            value={editNotes}
+                                            onChangeText={setEditNotes}
+                                        />
                                     </View>
                                 </View>
 
@@ -371,77 +361,52 @@ const Schedule = () => {
                                         is24Hour={false}
                                         display={Platform.OS === "ios" ? "spinner" : "default"}
                                         onChange={(event, selectedDate) => {
-                                        setShowEditPicker(false);
-                                        if (!selectedDate) return;
-
-                                        setEditTempDate(selectedDate);
-
-                                        const formatted = selectedDate.toLocaleTimeString([], {
-                                            hour: "2-digit",
-                                            minute: "2-digit",
-                                        });
-                                        setEditTime(formatted);
+                                            setShowEditPicker(false);
+                                            if (selectedDate) {
+                                                const formatted = selectedDate.toLocaleTimeString([], {
+                                                    hour: "2-digit",
+                                                    minute: "2-digit",
+                                                });
+                                                if (editTimeType === "start") {
+                                                    setEditStartTime(formatted);
+                                                } else {
+                                                    setEditEndTime(formatted);
+                                                }
+                                            }
                                         }}
                                     />
                                 )}
-                            
-                                <View>
-                                    <Text style={styles.editText}>Notes</Text>
-                                    <TextInput
-                                        multiline
-                                        style={styles.editInputNotes}
-                                        value={editNotes}
-                                        onChangeText={setEditNotes}
-                                        // placeholder="Notes"
-                                    />
+
+                                <View style={styles.updateDeleteModal}>
+                                    <TouchableOpacity
+                                        style={styles.updatemodalButton}
+                                        onPress={() => {
+                                            if (!editName.trim() || !editNotes.trim()) {
+                                                Alert.alert("Error", "Please fill in all fields.");
+                                                return;
+                                            }
+                                            if (segmentToEdit !== null) {
+                                                updateEventSegment(segmentToEdit, {
+                                                    name: editName,
+                                                    startTime: editStartTime,
+                                                    endTime: editEndTime,
+                                                    notes: editNotes,
+                                                });
+                                            }
+                                            resetEditModal();
+                                        }}
+                                    >
+                                        <Text style={styles.updatemodalButtonText}>Save</Text>
+                                    </TouchableOpacity>
+                                    <TouchableOpacity style={styles.delmodalButton} onPress={resetEditModal}>
+                                        <Text style={styles.delmodalButtonText}>Cancel</Text>
+                                    </TouchableOpacity>
                                 </View>
-                            </View>            
-
-                            <View style={styles.updateDeleteModal}>
-                                <TouchableOpacity
-                                    style={styles.updatemodalButton}
-                                    onPress={() => {
-                                        if (!editName.trim() || !editNotes.trim()) {
-                                            Alert.alert("Error", "Please fill in all the fields.");
-                                            return;
-                                        }
-
-                                        if (segmentToEdit !== null) {
-                                            const updatedSegment = {
-                                                name: editName,
-                                                time: editTime,
-                                                notes: editNotes,
-                                            };
-                                            updateEventSegment(segmentToEdit, updatedSegment);
-                                        }
-
-                                        setShowEditModal(false);
-                                        setSegmentToEdit(null);
-                                    }}
-                                >
-                                    <Text style={styles.updatemodalButtonText}>Save</Text>
-                                </TouchableOpacity>
-
-                                <TouchableOpacity
-                                    style={styles.delmodalButton}
-                                    onPress={() => setShowEditModal(false)}
-                                >
-                                    <Text style={styles.delmodalButtonText}>Cancel</Text>
-                                </TouchableOpacity>
                             </View>
                         </View>
-                    </View>
                     </Modal>
-
-                    <View style={styles.buttonContainer}>
-                        <TouchableOpacity style={styles.button} onPress={() => setModalVisible(true)}>
-                            <Text style={styles.buttonText}>+</Text>
-                        </TouchableOpacity>
-                    </View>
-                </LinearGradient>
-                <View>
                     <MenuBar activeScreen="Schedule"/>
-                </View>
+                </LinearGradient>
             </SafeAreaView>
         </SafeAreaProvider>
     );
@@ -460,7 +425,6 @@ const styles = StyleSheet.create({
     },
 
     dateContainer: {
-        marginLeft: hp("2.8%"),
         marginTop: hp("1%"),
         marginBottom: hp("2.5%"),
         backgroundColor: colors.button,
@@ -588,7 +552,7 @@ const styles = StyleSheet.create({
     dateTimeContainer: {
         gap: 10,
         alignSelf: "center",
-        flexDirection: "row",     
+        flexDirection: "column",     
         alignItems: "center",
         marginVertical: hp("1%"),
         marginHorizontal: wp("4%"),
@@ -791,7 +755,7 @@ const styles = StyleSheet.create({
     },
 
     editTimeContainer: {
-        flexDirection: "row",
+        flexDirection: "column",
         alignItems: "center",
         alignSelf: "center",
         borderWidth: 1,
@@ -808,9 +772,9 @@ const styles = StyleSheet.create({
         borderWidth: 1,
         borderRadius: 9,
         width: wp("76%"),
-        marginTop: hp("3%"),
         height: hp("8%"),
         alignSelf: "center",
+        marginTop: hp("2.5%"),
         textAlignVertical: "top",
         paddingHorizontal: wp("3%"),
         borderColor: colors.borderv3,
@@ -828,6 +792,41 @@ const styles = StyleSheet.create({
     modalDivider: {
         marginTop: -hp("2%"),
     },
+
+    editStartTimeContainer: {
+        gap: 10,
+        borderWidth: 1,
+        borderRadius: 9,
+        width: wp("76%"),
+        height: hp("6%"),
+        flexDirection: "row",
+        alignItems: "center",
+        borderColor: colors.borderv3,
+        paddingHorizontal: wp("2.5%"),
+        justifyContent: "space-between",
+    },
+
+    editEndTimeContainer: {
+        gap: 10,
+        borderWidth: 1,
+        borderRadius: 9,
+        width: wp("76%"),
+        height: hp("6%"),
+        flexDirection: "row",
+        alignItems: "center",
+        borderColor: colors.borderv3,
+        paddingHorizontal: wp("2.5%"),
+        justifyContent: "space-between",
+    },
+
+    editTimeRow: {
+        gap: 10,
+        marginTop: hp("1.5%"),
+        flexDirection: "column",
+        alignItems: "center",
+    },
+
+    timeLabel: {},
 });
 
 export default Schedule

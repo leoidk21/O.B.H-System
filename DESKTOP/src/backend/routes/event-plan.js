@@ -1,6 +1,6 @@
 const express = require('express');
 const pool = require('../db');
-const { authenticateToken: verifMobileAuth } = require('./middleware/mobile-auth');
+const { authenticateToken: verifMobileAuth, authenticateToken } = require('./middleware/mobile-auth');
 const router = express.Router();
 
 const fs = require('fs');
@@ -181,5 +181,146 @@ router.put('/:id/status', async (req, res) => {
         res.status(500).json({ error: 'Server error while updating event status' });
     }
 });
+
+// ======= APPROVED EVENTS DETAILS FETCH HERE ======= //
+
+// Get approved events for schedule page
+router.get('/approved/schedule', authenticateToken, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT
+                id,
+                event_type,
+                client_name, 
+                event_date,
+                event_segments,
+                venue,
+                partner_name
+                FROM event_plans
+                WHERE status = 'Approved'
+                ORDER BY event_date, submitted_at`
+        );
+
+        res.json({ success: true, events: result.rows });
+    } catch (err) {
+        console.error("Get approved schedule events error:", err.message);
+        res.status(500).json({ error: "Server error" });
+    }
+});
+
+// Get approved events with client info for clients name
+router.get('/approved/guests', authenticateToken, async (req, res) => {
+    try {
+        const result = await pool.query(
+            `SELECT
+                ep.id,
+                ep.event_type,
+                ep.client_name,
+                ep.event_date,
+                ep.guest_count,
+                ep.venue,
+                COUNT(eg.id) as actual_guest_count,
+                SUM(CASE WHEN eg.status = 'Confirmed' THEN 1 ELSE 0 END) as confirmed_guests,
+                SUM(CASE WHEN eg.status = 'Declined' THEN 1 ELSE 0 END) as declined_guests,
+                FROM event_pans ep
+                LEFT JOIN event_guests eg ON ep.id = eg.event_plan_id
+                WHERE ep.status = 'Approved'
+                GROUP BY ep.id, ep.event_type, ep.client_name, ep.event_date, ep.guest_count, ep.venue
+                ORDER BY ep.event_date DESC`
+        );
+
+        res.json({ success: true, events: result.rows });
+    } catch (err) {
+        console.error("Get approved guest events error:", err.message);
+        res.status(500).json({ error: "Server error" });
+    }
+});
+
+// Get guests for specific approved event
+router.get('/approved/events/guests/:id', authenticateToken, async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        const eventCheck = await pool.query(
+            `SELECT id FROM event_plans WHERE id = $1 AND status = 'Approved'`,
+            [id]
+        );
+
+        if (eventCheck.rows.length === 0) {
+            return res.status(404).json({ error: "Approved event not found" });
+        }
+
+        const result = await pool.query(
+             `SELECT 
+                eg.id,
+                eg.guest_name,
+                eg.status,
+                eg.invite_link,
+                eg.created_at
+             FROM event_guests eg
+             WHERE eg.event_plan_id = $1
+             ORDER BY eg.created_at DESC`,
+            [id]
+        );
+
+        res.json({ success: true, guests: result.rows });
+    } catch (err) {
+        console.error("Get approved event guests error:", err.message);
+        res.status(500).json({ error: "Server error" });
+    }
+});
+
+// Get approved events with budget information
+router.get('/approved/budget', authenticateToken, async (req, res) => {
+        try {
+        const result = await pool.query(
+            `SELECT 
+                id,
+                event_type,
+                client_name,
+                event_date,
+                package,
+                budget,
+                guest_count,
+                venue,
+                partner_name
+             FROM event_plans 
+             WHERE status = 'Approved'
+             ORDER BY event_date`
+        );
+        
+        res.json({ success: true, events: result.rows });
+    } catch (err) {
+        console.error("Get approved budget events error:", err.message);
+        res.status(500).json({ error: "Server error" });
+    }
+});
+
+// Get approved events for clients page
+router.get('/approved/clients', authenticateToken, async (req, res) => {
+        try {
+        const result = await pool.query(
+            `SELECT 
+                id,
+                client_name,
+                event_type,
+                event_date,
+                package,
+                guest_count,
+                venue,
+                partner_name,
+                submitted_at,
+                status
+             FROM event_plans 
+             WHERE status = 'Approved'
+             ORDER BY client_name, event_date DESC`
+        );
+        
+        res.json({ success: true, events: result.rows });
+    } catch (err) {
+        console.error("Get approved clients events error:", err.message);
+        res.status(500).json({ error: "Server error" });
+    }
+})
 
 module.exports = router;

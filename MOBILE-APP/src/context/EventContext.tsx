@@ -6,7 +6,8 @@ const API_BASE = "https://ela-untraceable-foresakenly.ngrok-free.dev/api";
 interface EventSegment {
   name: string;
   notes: string;
-  time: string;
+  startTime: string;
+  endTime: string;
 }
 
 interface Guest {
