@@ -9,7 +9,6 @@ import { useNavigation } from "@react-navigation/native";
 import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { Alert } from "react-native";
 
-
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
 import { useEvent } from "../../context/EventContext";
@@ -17,7 +16,7 @@ import { RootStackParamList } from "../../screens/type";
 
 type EventSegment = {
     name: string;
-    notes: string;
+    venue: string;
     startTime: string;
     endTime: string;
 };
@@ -161,7 +160,7 @@ const Schedule = () => {
                                     </View>
                                     <View style={styles.eventNotesCon}>
                                         <Text style={styles.eventSegmentText}>{segment.name}</Text>
-                                        <Text style={styles.eventNotesText}>{segment.notes}</Text>
+                                        <Text style={styles.eventNotesText}>{segment.venue}</Text>
                                     </View>
                                 </View>
                             </View>
@@ -218,14 +217,14 @@ const Schedule = () => {
                                 </View>
 
                                 <View style={styles.inputNotesContainer}>
-                                    <Text>Notes</Text>
+                                    <Text>Venue</Text>
                                     <TextInput
                                         style={styles.inputNotes}
                                         value={inputValue2}
                                         onChangeText={setInputValue2}
                                         multiline
                                         textAlignVertical="top"
-                                        placeholder="The ceremony will take place at St. Patricks Chapel."
+                                        placeholder="e.g. Venue Name"
                                     />
                                 </View>
 
@@ -248,7 +247,7 @@ const Schedule = () => {
 
                                             const newSegment = {
                                                 name: inputValue,
-                                                notes: inputValue2,
+                                                venue: inputValue2,
                                                 startTime: startTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                                                 endTime: endTime.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
                                             };
@@ -390,7 +389,7 @@ const Schedule = () => {
                                                     name: editName,
                                                     startTime: editStartTime,
                                                     endTime: editEndTime,
-                                                    notes: editNotes,
+                                                    venue: editNotes,
                                                 });
                                             }
                                             resetEditModal();
@@ -538,7 +537,7 @@ const styles = StyleSheet.create({
         borderRadius: 9,
         width: wp("76%"),
         marginTop: hp("1%"),
-        height: hp("8%"),
+        height: hp("6%"),
         textAlignVertical: "top",
         paddingHorizontal: wp("3%"),
         borderColor: colors.borderv3,

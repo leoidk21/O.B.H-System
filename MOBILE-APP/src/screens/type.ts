@@ -24,7 +24,7 @@ export type RootStackParamList = {
   Guest: undefined;
   Budget: undefined;
   Checklist: undefined;
-  Venue: undefined;
+  // Venue: undefined;
   Gallery: undefined;
   Account: undefined;
   ESignature: undefined;
@@ -42,7 +42,6 @@ export type RootStackParamList = {
   EventSvg: undefined;
   ChecklistSvg: undefined;
   BudgetSvg: undefined;
-  VenueSvg: undefined;
   GuestSvg: undefined;
   ScheduleSvg: undefined;
   GallerySvg: undefined;

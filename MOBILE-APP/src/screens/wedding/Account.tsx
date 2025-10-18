@@ -13,56 +13,74 @@ import { NavigationProp, ParamListBase } from '@react-navigation/native';
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
 
+import * as SecureStore from 'expo-secure-store';
 import { getUserData, updateProfile, storeUserData } from "../auth/user-auth";
 import { logout } from "../auth/user-auth";
+import { useEvent } from "../../context/EventContext";
 
 const Account  = () => {
-const [modalVisible, setModalVisible] = React.useState(false);
+  const { resetEventSubmission } = useEvent(); // Now this will work
+  const [modalVisible, setModalVisible] = React.useState(false);
 
-const handleOptionPress = (screen: string) => {
-  setModalVisible(false);
-  setTimeout(() => navigation.navigate(screen), 100);
-};
+  const handleOptionPress = (screen: string) => {
+    setModalVisible(false);
+    setTimeout(() => navigation.navigate(screen), 100);
+  };
 
-// load user data
-const [user, setUser] = useState<any>(null);
+  // load user data
+  const [user, setUser] = useState<any>(null);
 
-useEffect(() => {
-  loadUserData();
-}, []);
+  useEffect(() => {
+    loadUserData();
+  }, []);
 
-const loadUserData = async () => {
-  try {
-    const userData = await getUserData();
-    setUser(userData);
-  } catch (error) {
-    console.error('Error loading user data:', error);
-  }
-};
+  const loadUserData = async () => {
+    try {
+      const userData = await getUserData();
+      setUser(userData);
+    } catch (error) {
+      console.error('Error loading user data:', error);
+    }
+  };
 
-const handleLogout = async () => {
-  Alert.alert(
-    "Logout", 
-    "Are you sure you want to logout?", 
-    [
-      {
-        text: "Cancel",
-        style: "cancel",
-      },
-      {
-        text: 'Logout',
-        style: 'destructive',
-        onPress: async () => {
-          await logout();
-          navigation.reset({
-            index: 0,
-            routes: [{ name: "SignIn" }],
-          });
+  const handleLogout = async () => {
+    Alert.alert(
+      "Logout", 
+      "Are you sure you want to logout?", 
+      [
+        {
+          text: "Cancel",
+          style: "cancel",
+        },
+        {
+          text: 'Logout',
+          style: 'destructive',
+          onPress: async () => {
+            try {
+              console.log('🚪 Logging out...');
+              
+              await Promise.all([
+                SecureStore.deleteItemAsync('userToken'),
+                SecureStore.deleteItemAsync('userId'),
+                SecureStore.deleteItemAsync('userEmail'),
+                resetEventSubmission?.(), // Clear React state event data
+                logout() // Your existing logout
+              ]);
+              
+              console.log('✅ All user data cleared');
+              
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "SignIn" }],
+              });
+            } catch (error) {
+              console.error('Logout error:', error);
+            }
+          }
         }
-      }
-    ]
-  );
-};
+      ]
+    );
+  };
 
 const [firstName, setFirstName] = useState<string>('');
 const [lastName, setLastName] = useState<string>('');

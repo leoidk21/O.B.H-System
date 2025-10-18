@@ -89,7 +89,6 @@ export const signup = async (firstName, lastName, email, password) => {
 // LOGIN
 export const login = async (email, password) => {
     // console.log('user-auth.js: login called');
-
     try {
         const res = await axios.post(`${API_BASE}/login`, { email, password });
         // console.log('Login response:', res.data);

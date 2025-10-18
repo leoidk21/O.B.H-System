@@ -56,10 +56,9 @@ class ScheduleContainer {
         }
 
         if (!checkAuth()) return;
-        await this.loadSchedule();
-        this.initializeCalendarWithEvents();
-
-         document.querySelector('.schedule-content').classList.add('ready');
+            await this.loadSchedule();
+            this.initializeCalendarWithEvents();
+        document.querySelector('.schedule-content').classList.add('ready');
     }
 
     // LOAD SCHEDULE
@@ -451,7 +450,7 @@ class FunctionalCalendar {
                     time: segment.time || '9:00 AM',
                     endTime: segment.endTime || '10:00 AM',
                     duration: segment.duration || '1 hour',
-                    notes: segment.notes || ''
+                    venue: segment.venue || ''
                 }));
             }
         } catch (e) {
@@ -473,8 +472,7 @@ class FunctionalCalendar {
         const typeMap = {
             'wedding': 'ceremony',
             'birthday': 'reception',
-            'corporate': 'meeting',
-            'conference': 'presentation'
+            'debut': 'meeting',
         };
         return typeMap[eventType.toLowerCase()] || 'ceremony';
     }
@@ -686,7 +684,7 @@ class FunctionalCalendar {
             <div class="event-title">${event.title}</div>
             <div class="event-client">${event.clientName}</div>
             <div class="event-description">${event.description}</div>
-            <div class="event-venue">📍 ${event.venue || 'Venue TBD'}</div>
+            <div class="event-venue">📍Venue: ${event.venue || event.allSegments?.[0]?.venue || 'Venue TBD'}</div>
             <div class="event-duration">
                 <span class="duration-time">${event.time} - ${event.endTime}</span>
                 <span class="duration-length">${event.duration}</span>

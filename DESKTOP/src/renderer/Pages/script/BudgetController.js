@@ -2,7 +2,7 @@ console.log("BudgetPage.js is loaded!");
 
 class BudgetController {
     constructor() {
-        this.expenses = [];
+        this.events = [];
         this.currentClientFilter = 'all';
         this.init();
     }
@@ -15,16 +15,16 @@ class BudgetController {
 
     async loadExpensesData() {
         try {
-            const data = await fetchApprovedEvents('expenses');
-            this.expenses = data.expenses;
-            console.log("💰 Loaded expenses:", this.expenses);
+            const data = await fetchApprovedEvents('budget');
+            this.events = data.events;
+            console.log("Loaded events with expenses:", this.events);
             
             this.populateClientFilter();
             this.displayBudgetOverview();
-            this.displayExpensesBreakdown();
+            this.displayEventsWithExpenses();
+            // this.displayExpensesBreakdown();
             this.displayCoordinatorsFee();
             
-            // Show content when ready
             this.showContent();
         } catch (error) {
             console.error("Failed to load expenses data:", error);
@@ -36,7 +36,7 @@ class BudgetController {
         const clientDropdown = document.querySelector('.client-dropdown');
         if (!clientDropdown) return;
 
-        const uniqueClients = [...new Set(this.expenses.map(expense => expense.client_name))];
+        const uniqueClients = [...new Set(this.events.map(event => event.client_name))];
         
         clientDropdown.innerHTML = `
             <select class="client-filter-select" onchange="budgetController.filterByClient(this.value)">
@@ -51,76 +51,53 @@ class BudgetController {
     filterByClient(clientName) {
         this.currentClientFilter = clientName;
         this.displayBudgetOverview();
-        this.displayExpensesBreakdown();
+        this.displayEventsWithExpenses();
         this.displayCoordinatorsFee();
     }
 
-    getFilteredExpenses() {
+    // FILTERED BY CLIENT'S NAME
+    getFilteredEvents() {
         if (this.currentClientFilter === 'all') {
-            return this.expenses;
+            return this.events;
         }
-        return this.expenses.filter(expense => 
-            expense.client_name === this.currentClientFilter
+        return this.events.filter(event => 
+            event.client_name === this.currentClientFilter
         );
     }
 
-    displayBudgetOverview() {
-        const filteredExpenses = this.getFilteredExpenses();
-        const budgetHeader = document.querySelector('.budget-header h1');
-        
-        if (filteredExpenses.length === 0) {
-            if (budgetHeader) {
-                budgetHeader.textContent = "No Expenses Found";
-            }
-            return;
-        }
-
-        // Update header based on filter
-        if (this.currentClientFilter !== 'all' && budgetHeader) {
-            budgetHeader.textContent = `${this.currentClientFilter} - Expenses`;
-        } else if (filteredExpenses.length > 0 && budgetHeader) {
-            const uniqueClients = [...new Set(filteredExpenses.map(e => e.client_name))];
-            if (uniqueClients.length === 1) {
-                budgetHeader.textContent = `${uniqueClients[0]} - Expenses`;
-            } else {
-                budgetHeader.textContent = "Multiple Clients - Expenses Overview";
-            }
-        }
-    }
-
-    displayExpensesBreakdown() {
-        const expensesTbody = document.querySelector('.budget-container:first-child tbody');
+    displayEventsWithExpenses() {
+        const expensesTbody = document.getElementById('expenses-tbody');
         if (!expensesTbody) return;
 
-        const filteredExpenses = this.getFilteredExpenses();
+        const filteredEvents = this.getFilteredEvents();
         
-        if (filteredExpenses.length === 0) {
-            expensesTbody.innerHTML = '<tr><td colspan="4" class="no-data">No expenses found for selected client</td></tr>';
+        if (filteredEvents.length === 0) {
+            expensesTbody.innerHTML = '<tr><td colspan="3" class="no-data">No events found</td></tr>';
             return;
         }
 
-        expensesTbody.innerHTML = filteredExpenses.map(expense => {
-            const amount = this.formatCurrency(expense.amount);
-            const statusClass = `status-${expense.status?.toLowerCase() || 'pending'}`;
-            const statusText = expense.status ? 
-                expense.status.charAt(0).toUpperCase() + expense.status.slice(1) : 
-                'Pending';
+        expensesTbody.innerHTML = filteredEvents.map(event => {
+            const expenses = event.expenses || [];
+            const hasExpenses = expenses.length > 0;
             
             return `
                 <tr>
                     <td>
-                        <div class="expense-info">
-                            <strong>${expense.category || 'Uncategorized'}</strong>
-                            <small>${expense.client_name} - ${expense.event_type}</small>
-                            <small>${this.formatDate(expense.event_date)}</small>
+                        <div class="event-info">
+                            <strong>${event.client_name}</strong>
                         </div>
                     </td>
-                    <td>${amount}</td>
-                    <td><span class="status ${statusClass}">${statusText}</span></td>
                     <td>
-                        ${expense.proof_of_payment ? 
-                            `<span class="status view-receipt" data-expense-id="${expense.id}">View Receipt</span>` : 
-                            '<span class="status status-pending">No Receipt</span>'
+                        <span class="expense-count">
+                            ${hasExpenses ? `${expenses.length} expense categories` : 'No expenses'}
+                        </span>
+                    </td>
+                    <td>
+                        ${hasExpenses ? 
+                            `<button class="view-categories-btn" data-event-id="${event.id}">
+                                View Expense Categories
+                            </button>` : 
+                            '<span class="no-expenses">No expenses recorded</span>'
                         }
                     </td>
                 </tr>
@@ -128,35 +105,61 @@ class BudgetController {
         }).join('');
     }
 
+    // DISPLAY ALL CLIENT'S BUDGET
+    displayBudgetOverview() {
+        const filteredEvents = this.getFilteredEvents();
+        const budgetHeader = document.querySelector('.budget-header h1');
+
+        if (filteredEvents.length === 0) {
+            if (budgetHeader) {
+                budgetHeader.textContent = "No Expenses Found";
+            }
+            return;
+        }
+
+        const totalBudget = filteredEvents.reduce((total, event) => {
+            return total + (parseFloat(event.budget) || 0);
+        }, 0);
+
+        if (this.currentClientFilter !== 'all' && budgetHeader) {
+            budgetHeader.textContent = `${this.currentClientFilter} - Budget`;
+        } else if (filteredEvents.length > 0 && budgetHeader) {
+            const uniqueClients = [...new Set(filteredEvents.map(e => e.client_name))];
+            if (uniqueClients.length === 1) {
+                budgetHeader.textContent = `${uniqueClients[0]} - Budget`;
+            } else {
+                budgetHeader.textContent = `Multiple Clients - Budget Overview`;
+            }
+        }
+    }
+
+    calculateTotalExpenses(event) {
+        if (!event.expenses || !Array.isArray(event.expenses)) return 0;
+        
+        return event.expenses.reduce((total, expense) => {
+            return total + (parseFloat(expense.amount) || 0);
+        }, 0);
+    }
+
     displayCoordinatorsFee() {
-        const coordinatorsTbody = document.querySelector('.budget-container:last-child tbody');
+        const coordinatorsTbody = document.getElementById('coordinators-tbody');
         if (!coordinatorsTbody) return;
 
-        const filteredExpenses = this.getFilteredExpenses();
+        const filteredEvents = this.getFilteredEvents();
         
-        if (filteredExpenses.length === 0) {
+        if (filteredEvents.length === 0) {
             coordinatorsTbody.innerHTML = '<tr><td colspan="5" class="no-data">No coordinator fees to display</td></tr>';
             return;
         }
 
-        // Group expenses by event to calculate coordinator fees
-        const eventsMap = new Map();
-        filteredExpenses.forEach(expense => {
-            if (!eventsMap.has(expense.event_plan_id)) {
-                eventsMap.set(expense.event_plan_id, {
-                    client_name: expense.client_name,
-                    event_type: expense.event_type,
-                    event_date: expense.event_date,
-                    total_expenses: 0
-                });
+        // Calculate coordinator fee for each event (20% of total expenses)
+        coordinatorsTbody.innerHTML = filteredEvents.map(event => {
+            let totalExpenses = 0;
+            if (event.expenses && event.expenses.length > 0) {
+                totalExpenses = event.expenses.reduce((sum, expense) => sum + parseFloat(expense.amount || 0), 0);
             }
-            const event = eventsMap.get(expense.event_plan_id);
-            event.total_expenses += parseFloat(expense.amount || 0);
-        });
-
-        // Calculate coordinator fee (20% of total expenses)
-        coordinatorsTbody.innerHTML = Array.from(eventsMap.values()).map(event => {
-            const coordinatorFee = event.total_expenses * 0.20;
+            
+            const coordinatorFee = totalExpenses * 0.20;
             const formattedFee = this.formatCurrency(coordinatorFee);
             
             return `
@@ -164,20 +167,27 @@ class BudgetController {
                     <td>
                         <div class="event-info">
                             <strong>${event.event_type}</strong>
-                            <small>${event.client_name}</small>
                         </div>
                     </td>
-                    <td>${formattedFee}</td>
+                    <td>${event.package}</td>
                     <td>${this.formatDate(event.event_date)}</td>
                     <td><span class="status status-pending">Pending</span></td>
-                    <td><span class="status view-receipt">View Receipt</span></td>
+                    <td><span class="status send-reminder">Send Reminder</span></td>
                 </tr>
             `;
         }).join('');
     }
 
     setupEventListeners() {
-        // Handle receipt viewing
+        // Handle category viewing
+        document.addEventListener('click', (e) => {
+            if (e.target.classList.contains('view-categories-btn')) {
+                const eventId = e.target.dataset.eventId;
+                this.showCategoriesModal(eventId);
+            }
+        });
+
+        // Handle receipt viewing (existing)
         document.addEventListener('click', (e) => {
             if (e.target.classList.contains('view-receipt')) {
                 const expenseId = e.target.dataset.expenseId;
@@ -186,13 +196,68 @@ class BudgetController {
         });
     }
 
+    showCategoriesModal(eventId) {
+        const event = this.events.find(e => e.id == eventId);
+        if (!event) return;
+
+        const modal = document.getElementById("categories-modal");
+        const categoriesBody = document.getElementById("categories-modal-body");
+        
+        if (!modal || !categoriesBody) return;
+
+        // Populate categories
+        if (!event.expenses || event.expenses.length === 0) {
+            categoriesBody.innerHTML = '<p class="no-categories">No expenses recorded for this event</p>';
+        } else {
+            categoriesBody.innerHTML = event.expenses.map(expense => {
+                const amount = this.formatCurrency(expense.amount);
+                const statusClass = `status-${expense.status?.toLowerCase() || 'pending'}`;
+                const statusText = expense.status ? 
+                    expense.status.charAt(0).toUpperCase() + expense.status.slice(1) : 
+                    'Pending';
+                
+                return `
+                    <div class="category-item">
+                        <div class="category-info">
+                            <strong>${expense.category || 'Uncategorized'}</strong>
+                            <span class="category-amount">${amount}</span>
+                        </div>
+                        <div class="category-details">
+                            <span class="status ${statusClass}">${statusText}</span>
+                            ${expense.proofUri ? 
+                                `<button class="view-receipt-small" data-expense-id="${expense.id}">
+                                    View Receipt
+                                </button>` : 
+                                '<span class="no-receipt">No Receipt</span>'
+                            }
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Update modal title
+        const modalTitle = document.querySelector("#categories-modal .modal-title");
+        if (modalTitle) {
+            modalTitle.textContent = `${event.client_name} - Expense Categories`;
+        }
+
+        modal.style.display = "flex";
+    }
+
     viewReceipt(expenseId) {
-        const expense = this.expenses.find(e => e.id == expenseId);
-        if (expense && expense.proof_of_payment) {
+        let foundExpense = null;
+        for (const event of this.events) {
+            if (event.expenses) {
+                foundExpense = event.expenses.find(e => e.id == expenseId);
+                if (foundExpense) break;
+            }
+        }
+        
+        if (foundExpense && foundExpense.proof_of_payment) {
             const modal = document.getElementById("payment-modal");
             if (modal) {
-                // You would typically set the receipt image here
-                console.log(`Viewing receipt for expense ${expenseId}: ${expense.proof_of_payment}`);
+                console.log(`Viewing receipt for expense ${expenseId}: ${foundExpense.proof_of_payment}`);
                 modal.style.display = "flex";
             }
         } else {

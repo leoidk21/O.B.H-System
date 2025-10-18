@@ -164,7 +164,8 @@ async function loadPageContent(pageName) {
       SchedulePage: "../Pages/script/ScheduleController.js",
       GuestPage: "../Pages/script/GuestPage.js",
       BudgetPage: "../Pages/script/BudgetController.js",
-      ClientsPage: "../Pages/script/ClientsPage.js",
+      ClientsPage: "../Pages/script/ClientsController.js",
+      GuestPage: "../Pages/script/GuestController.js",
     };
 
     const scriptPath = scriptMap[pageName];

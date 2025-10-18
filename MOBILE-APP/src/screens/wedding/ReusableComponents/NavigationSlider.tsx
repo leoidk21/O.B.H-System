@@ -15,7 +15,6 @@ import { EventIcon } from "../../icons/EventIcon";
 import { ScheduleIcon } from "../../icons/ScheduleIcon";
 import { GuestIcon } from "../../icons/GuestIcon";
 import { BudgetIcon } from "../../icons/BudgetIcon";
-import { VenueIcon } from "../../icons/VenueIcon";
 import { ChecklistIcon } from "../../icons/ChecklistIcon";
 
 import { getUserData } from "../../auth/user-auth"; 
@@ -115,7 +114,6 @@ const NavigationSlider: React.FC<{ headerTitle?: string }> = ({ headerTitle }) =
     { label: "Schedule", icon: ScheduleIcon, screen: "Schedule" },
     { label: "Guest", icon: GuestIcon, screen: "Guest" },
     { label: "Budget", icon: BudgetIcon, screen: "Budget" },
-    { label: "Venue", icon: VenueIcon, screen: "Venue" },
     { label: "Checklist", icon: ChecklistIcon, screen: "Checklist" },
   ];
 

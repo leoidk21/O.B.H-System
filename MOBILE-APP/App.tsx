@@ -29,7 +29,6 @@ import Schedule from './src/screens/wedding/Schedule';
 import Guest from './src/screens/wedding/Guest';
 import Budget from './src/screens/wedding/Budget';
 import Checklist from './src/screens/wedding/Checklist';
-import Venue from './src/screens/wedding/Venue';
 import Gallery from './src/screens/wedding/Gallery';
 import Account from './src/screens/wedding/Account';
 import Notification from './src/screens/wedding/Notification';
@@ -91,7 +90,6 @@ export default function App() {
             <Stack.Screen name="Guest" component={Guest} />
             <Stack.Screen name="Budget" component={Budget} />
             <Stack.Screen name="Checklist" component={Checklist} />
-            <Stack.Screen name="Venue" component={Venue} />
             <Stack.Screen name="Gallery" component={Gallery} />
             <Stack.Screen name="Account" component={Account} />
             <Stack.Screen name="Notification" component={Notification} />
@@ -110,7 +108,6 @@ export default function App() {
             <Stack.Screen name="EventSvg" component={EventSvg} />
             <Stack.Screen name="ChecklistSvg" component={ChecklistSvg} />
             <Stack.Screen name="BudgetSvg" component={BudgetSvg} />
-            <Stack.Screen name="VenueSvg" component={VenueSvg} />
             <Stack.Screen name="GuestSvg" component={GuestSvg} />
             <Stack.Screen name="ScheduleSvg" component={ScheduleSvg} />
             <Stack.Screen name="GallerySvg" component={GallerySvg} />

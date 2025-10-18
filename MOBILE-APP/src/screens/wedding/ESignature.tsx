@@ -77,7 +77,10 @@ const ESignature  = () => {
     if (!eventData.client_name && !eventData.full_client_name) {
         errors.push('• Client name is required');
     }
-
+    if (!eventData.client_email) {
+        errors.push('• Client email is required');
+    }
+    
     // Check Part 2 - Detailed Planning (REQUIRED for submission)
     if (!eventData.schedule || eventData.schedule.length === 0) {
         errors.push('• At least one schedule segment is required');

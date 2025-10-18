@@ -222,7 +222,7 @@ const GuestComponent  = () => {
 
                       {/* RSVP Selection inside main modal */}
                       <View style={styles.rsvpContainer}>
-                        <Text>RSVP Status:</Text>
+                        <Text style={styles.rsvpText}>RSVP Status:</Text>
                         <View style={styles.selectRSVPContainer}>
                           {["Accepted", "Declined", "Pending"].map(
                             (label, index) => (
@@ -578,6 +578,12 @@ const styles = StyleSheet.create({
   rsvpContainer: {},
   deleteButton: {},
   deleteButtonText: {},
+  
+  rsvpText: {
+    color: colors.black,
+    marginTop: hp("1.5%"),
+    marginHorizontal: wp("5%"),
+  },
 });
 
 const getStatusColor = (status: string): string => {

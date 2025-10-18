@@ -73,16 +73,6 @@ const Event = () => {
                                         {eventData.event_time ? eventData.event_time : 'Not yet specified'}
                                     </Text>
                                 </View>
-                                <View style={styles.eventDetails}>
-                                    <Image
-                                        source={require("../../assets/VENUE.png")}
-                                        style={{ width: wp("5%"), height: hp("5%") }}
-                                        resizeMode="contain"
-                                    />
-                                    <Text style={[styles.eventDescription, styles.eventDescriptionText]}>
-                                        Venue: {eventData.venue ? eventData.venue : 'Not yet specified'}
-                                    </Text>
-                                </View>
                             </View>
                         </View>
                         {/* </LinearGradient> */}

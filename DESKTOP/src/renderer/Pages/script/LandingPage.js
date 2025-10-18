@@ -1,7 +1,4 @@
-// ============================================
-// SINGLETON LANDING PAGE MODULE
-// ============================================
-
+// LANDING PAGE CONTROLLER
 if (window.__LandingPageModuleInstance) {
     console.log("LandingPageModule already loaded – reusing existing instance");
     window.LandingPageModule = window.__LandingPageModuleInstance;
@@ -12,8 +9,6 @@ if (window.__LandingPageModuleInstance) {
         let dashboardStats = null;
         let currentEventId = null;
         let isInitialized = false;
-
-        console.log("Using API base:", API_BASE);
 
         // ============================================
         // AUTHENTICATION
@@ -37,7 +32,6 @@ if (window.__LandingPageModuleInstance) {
             if (!isLandingPage) {
                 // Reset initialization state when not on landing page
                 if (isInitialized) {
-
                     return;
                 }
             }
@@ -82,7 +76,6 @@ if (window.__LandingPageModuleInstance) {
             // Try restore from Electron memory store first
             const storedEvents = window.store?.get("events");
             if (storedEvents && storedEvents.length > 0) {
-                console.log(`Restored ${storedEvents.length} events from memory`);
                 allEvents = storedEvents;
                 hasCachedData = true;
             } else {
@@ -91,7 +84,6 @@ if (window.__LandingPageModuleInstance) {
                 if (cachedEvents) {
                     try {
                         allEvents = JSON.parse(cachedEvents);
-                        console.log(`Restored ${allEvents.length} events from localStorage`);
                         hasCachedData = true;
                     } catch (error) {
                         console.error("Error parsing cached events:", error);
@@ -99,19 +91,16 @@ if (window.__LandingPageModuleInstance) {
                 }
             }
 
-            // Load cached dashboard stats
             const cachedStats = localStorage.getItem("cachedDashboardStats");
             if (cachedStats) {
                 try {
                     dashboardStats = JSON.parse(cachedStats);
-                    console.log("Restored dashboard stats from cache");
                     hasCachedData = true;
                 } catch (error) {
                     console.error("Error parsing cached stats:", error);
                 }
             }
 
-            // Only update UI if we found cached data
             if (hasCachedData) {
                 refreshUI();
             }
@@ -217,17 +206,13 @@ if (window.__LandingPageModuleInstance) {
         // LOAD DASHBOARD STATS
         // ============================================
         async function loadDashboardStats(forceRefresh = false) {
-            // Don't refetch if we already have stats and not forcing refresh
             if (dashboardStats && !forceRefresh) {
-                console.log("Using cached dashboard stats, skipping API call");
                 updateDashboardCards(dashboardStats);
                 return;
             }
 
             try {
                 const token = getAuthToken();
-
-                console.log("📡 Fetching dashboard stats from API...");
                 const response = await fetch(
                     `${API_BASE}/admin/event-plans/stats/summary`,
                     {
@@ -660,6 +645,55 @@ if (window.__LandingPageModuleInstance) {
             }
         }
 
+        // ============================================
+        // DELETE EVENT
+        // ============================================
+        async function deleteEvent(eventId) {
+            try {
+                const token = getAuthToken();
+                if (!token) {
+                    showNotification("You must be logged in", "error");
+                    return;
+                }
+
+                const confirmDelete = confirm("Are you sure you want to delete this event?");
+                if (!confirmDelete) return;
+
+                const response = await fetch(`${API_BASE}/event-plans/${eventId}`, {
+                    method: "DELETE",
+                    headers: { 
+                        Authorization: `Bearer ${token}`, 
+                        "Content-Type": "application/json"
+                    },
+                });
+
+                const data = await response.json();
+
+                if (!response.ok) {
+                    console.error("Failed to delete event:", data);
+                    showNotification("Failed to delete event", "error");
+                    return;
+                }
+
+                showNotification("Event deleted successfully", "success");
+
+                // Force-refresh dashboard & events
+                await loadEvents(true);
+                await loadDashboardStats(true);
+            } catch (error) {
+                console.error("Error deleting event:", error);
+                showNotification("Error deleting event", "error");
+            }
+        }
+
+        // ============================================
+        // REFRESH DATA
+        // ============================================
+        function refreshData() {
+            loadEvents(true);
+            loadDashboardStats(true);
+        }
+
         // Helper function to log admin actions
         async function logAdminAction(action, targetPage, details = {}) {
             try {
@@ -678,17 +712,7 @@ if (window.__LandingPageModuleInstance) {
                 });
             } catch (error) {
                 console.error("Failed to log action:", error);
-                // Don't show error to user for logging failures
             }
-        }
-
-        // ============================================
-        // REFRESH DATA
-        // ============================================
-        function refreshData() {
-            console.log("🔄 Manual refresh requested");
-            loadEvents(true);
-            loadDashboardStats(true);
         }
 
         // ============================================
@@ -756,10 +780,12 @@ if (window.__LandingPageModuleInstance) {
             viewEvent,
             approveEvent,
             rejectEvent,
+            deleteEvent,
             loadEvents,
             closeModal,
             refreshUI,
             refreshData,
+            loadDashboardStats,
             hasData: () => allEvents.length > 0,
             getEventCount: () => allEvents.length
         };

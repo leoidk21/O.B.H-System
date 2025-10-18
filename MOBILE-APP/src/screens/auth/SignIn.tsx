@@ -7,83 +7,59 @@ import { useNavigation } from '@react-navigation/native';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 import { Alert } from 'react-native';
+
 import * as SecureStore from 'expo-secure-store';
 import { login } from '../auth/user-auth';
 import { useEvent } from '../../context/EventContext';
 
 const SignIn = () => {
-  const emailRef = useRef<TextInput>(null);
-  const passwordRef = useRef<TextInput>(null);
-
   const [isEmailFocused, setIsEmailFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
-
-  // ... it dismiss keyboard when tapping outside
-  const dismissKeyboard = () => {
-    Keyboard.dismiss();
-  };
-
+  const emailRef = useRef<TextInput>(null);
+  const passwordRef = useRef<TextInput>(null);
+  
   const dismissKeyboardAndBlur = () => {
     emailRef.current?.blur();
     passwordRef.current?.blur();
     Keyboard.dismiss();
   };
 
-  // ... Handle sign in section
-  const { hasSubmittedEvent } = useEvent();
+  const navigation: NavigationProp<ParamListBase> = useNavigation();
+  const { resetEventSubmission, loadEventData } = useEvent();
+
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
 
   const handleSignIn = async () => {
-  // ... Validate inputs
-  if (!email || !password) {
-    Alert.alert("Error", "Please enter both email and password");
-    return;
-  }
+    setLoading(true);
+    try {
+      const data = await login(email, password);
+      const { token, user } = data;
 
-  // ... Validate email format
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-    if (!emailRegex.test(email)) {
-      Alert.alert("Error", "Please enter a valid email address");
-      return;
-  }
+      console.log('🔄 Logging in as:', user.id);
 
-  setLoading(true); 
-    
-  try {
-    const data = await login(email, password);
-    const { token, user } = data;
+      // 1️⃣ Store user info first
+      await SecureStore.setItemAsync('userToken', token);
+      await SecureStore.setItemAsync('userId', String(user.id));
+      await SecureStore.setItemAsync('userEmail', user.email);
+      console.log('✅ User credentials stored.');
 
-    console.log('Login successful, checking submission status...');
-    console.log('Current hasSubmittedEvent value:', hasSubmittedEvent);
-    
-    // Check SecureStore directly as a backup
-    const directCheck = await SecureStore.getItemAsync('hasSubmittedEvent');
-    console.log('Direct SecureStore check:', directCheck);
+      // 2️⃣ THEN reset only that user's previous event data (if any)
+      await resetEventSubmission?.();
 
-    Alert.alert("Success", `Welcome back, ${user.email}!`);
+      // 3️⃣ Load event data AFTER the userId exists
+      console.log('📦 Loading existing event data for user...');
+      await loadEventData();
 
-    setTimeout(() => {
-      if (hasSubmittedEvent) {
-          navigation.navigate('Home');
-        } else {
-          navigation.navigate('ChooseEvent');
-        }
-      }, 500);
-
-      } catch (err: any) {
-          Alert.alert("Error", err.error || "Invalid email or password");
-      } finally {
-          setLoading(false);
-      }
-    };
-
-    const handleForgotPassword = () => {
-      Alert.alert("Forgot Password", "Password reset functionality coming soon!");
-    };
-
-    const navigation: NavigationProp<ParamListBase> = useNavigation();
+      // 4️⃣ Continue navigation
+      navigation.navigate('Home');
+    } catch (err: any) {
+      Alert.alert("Error", err.error || "Invalid email or password");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <SafeAreaProvider>

@@ -53,7 +53,7 @@ const Home = () => {
       { label: "Schedule", image: ScheduleSvg, route: "Schedule" },
       { label: "Budget", image: BudgetSvg, route: "Budget" },
       { label: "Guest", image: GuestSvg, route: "Guest" },
-      { label: "Venue", image: VenueSvg, route: "Venue" },
+      // { label: "Venue", image: VenueSvg, route: "Venue" },
       { label: "Gallery", image: GallerySvg, route: "Gallery" },
       { label: "Account", image: AccountSvg, route: "Account" },
    ];

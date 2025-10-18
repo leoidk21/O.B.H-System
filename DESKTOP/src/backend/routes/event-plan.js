@@ -9,14 +9,14 @@ const path = require('path');
 // POST /submit - Create a new event plan
 router.post('/submit', verifMobileAuth, async (req, res) => {
     try {
-        console.log('📱 Received mobile app event submission:', req.body);
-        
         const {
             event_type,
             wedding_type,
             package_price,
             guest_range, 
             client_name,
+            client_email,
+            client_phone,
             partner_name,
             full_client_name,
             event_date,
@@ -25,9 +25,7 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
             budget,
             venue,
             eSignature,
-            mobile_app_id,
-            budget_total,
-            total_guests
+            mobile_app_id
         } = req.body;
 
         // Get user_id from token
@@ -47,34 +45,34 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
             const fileName = `signature-${Date.now()}.png`;
             const filePath = path.join(__dirname, '../uploads/signatures', fileName);
             
-            // Create directory if it doesn't exist
             fs.mkdirSync(path.dirname(filePath), { recursive: true });
             fs.writeFileSync(filePath, buffer);
-            
-            // Store file path in database
             e_signature_data = `/uploads/signatures/${fileName}`;
         }
 
-        // Transform data to match database schema
+        // In event-plans.js - FIX THE INSERT QUERY
         const result = await pool.query(
             `INSERT INTO event_plans 
-                (user_id, event_type, package, client_name, partner_name, event_date,
-                event_segments, guest_count, venue, budget, e_signature, status)
-            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                (user_id, event_type, package, client_name, client_email, client_phone, partner_name, event_date,
+                event_segments, guest_count, venue, budget, e_signature, status, expenses)
+            VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
             RETURNING *`,
             [
                 user_id, 
                 event_type, 
                 package_price, 
                 full_client_name || client_name, 
+                client_email,
+                client_phone,
                 partner_name, 
                 event_date,
                 JSON.stringify(schedule || []), 
-                parseInt(guest_range) || total_guests || 0,
+                parseInt(guest_range) || 0,
                 venue?.name || '',
-                budget_total || 0,
-                eSignature,
-                'Pending'
+                0.00,
+                e_signature_data || eSignature,
+                'Pending',
+                JSON.stringify(budget || [])
             ]
         );
 
@@ -91,16 +89,14 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
             }
         }
 
-        console.log('Event submitted successfully. ID:', eventPlan.id);
-
         res.status(201).json({
             message: 'Event submitted successfully',
             id: eventPlan.id,
             status: 'Pending',
-            event: eventPlan
+            expenses: budget
         });
     } catch (error) {
-        console.error('❌ Error submitting event:', error);
+        console.error('Error submitting event:', error);
         res.status(500).json({ error: 'Server error while submitting event' });
     }
 });
@@ -108,7 +104,7 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
 // GET /event-plans - Retrieve all event plans (FOR ADMIN DASHBOARD)
 router.get('/', verifMobileAuth, async (req, res) => {
     try {
-        console.log('📋 Fetching all event plans for user:', req.user.id);
+        console.log('Fetching all event plans for user:', req.user.id);
         
         const result = await pool.query(
             'SELECT * FROM event_plans WHERE user_id = $1 ORDER BY created_at DESC',
@@ -120,7 +116,7 @@ router.get('/', verifMobileAuth, async (req, res) => {
             event_plans: result.rows,
         });
     } catch (error) {
-        console.error('❌ Error retrieving event plans:', error);
+        console.error('Error retrieving event plans:', error);
         res.status(500).json({ error: 'Server error while retrieving event plans' });
     }
 });
@@ -129,7 +125,6 @@ router.get('/', verifMobileAuth, async (req, res) => {
 router.get('/:id', verifMobileAuth, async (req, res) => {
     try {
         const { id } = req.params;
-        console.log(`📋 Fetching event plan: ${id}`);
         
         const result = await pool.query(
             'SELECT * FROM event_plans WHERE id = $1 AND user_id = $2',
@@ -145,11 +140,45 @@ router.get('/:id', verifMobileAuth, async (req, res) => {
             event_plan: result.rows[0],
         });
     } catch (error) {
-        console.error('❌ Error retrieving event plan:', error);
+        console.error('Error retrieving event plan:', error);
         res.status(500).json({ error: 'Server error while retrieving event plan' });
     }
 });
 
+// DELETE /event-plans/:id - Delete event plan
+router.delete('/:id', verifMobileAuth, async (req, res) => {
+    const client = await pool.connect();
+    try {
+        const { id } = req.params;
+        const user_id = req.user.id;
+
+        await client.query('BEGIN');
+
+        // First delete all guests for this event
+        await client.query('DELETE FROM event_guests WHERE event_plan_id = $1', [id]);
+
+        // Then delete the main event plan
+        const result = await client.query(
+            'DELETE FROM event_plans WHERE id = $1 AND user_id = $2 RETURNING *',
+            [id, user_id]
+        );
+
+        await client.query('COMMIT');
+
+        if (result.rows.length === 0) {
+            return res.status(404).json({ error: 'Event not found or not owned by user' });
+        }
+
+        res.json({ success: true, message: 'Event deleted successfully' });
+
+    } catch (error) {
+        await client.query('ROLLBACK');
+        res.status(500).json({ error: 'Server error while deleting event' });
+    } finally {
+        client.release();
+    }
+});
+    
 // PUT /event-plans/:id/status - Update event status
 router.put('/:id/status', async (req, res) => {
     try {
@@ -177,14 +206,15 @@ router.put('/:id/status', async (req, res) => {
             event_plan: result.rows[0]
         });
     } catch (error) {
-        console.error('❌ Error updating event status:', error);
+        console.error(' Error updating event status:', error);
         res.status(500).json({ error: 'Server error while updating event status' });
     }
 });
 
 // ======= APPROVED EVENTS DETAILS FETCH HERE ======= //
-
-// Get approved events for schedule page
+/*
+// SCHEDULE PAGE
+*/
 router.get('/approved/schedule', authenticateToken, async (req, res) => {
     try {
         const result = await pool.query(
@@ -208,30 +238,23 @@ router.get('/approved/schedule', authenticateToken, async (req, res) => {
     }
 });
 
-// Get approved events with client info for clients name
+// Get approved events for dropdown (names only)
 router.get('/approved/guests', authenticateToken, async (req, res) => {
     try {
         const result = await pool.query(
             `SELECT
                 ep.id,
-                ep.event_type,
                 ep.client_name,
-                ep.event_date,
-                ep.guest_count,
-                ep.venue,
-                COUNT(eg.id) as actual_guest_count,
-                SUM(CASE WHEN eg.status = 'Confirmed' THEN 1 ELSE 0 END) as confirmed_guests,
-                SUM(CASE WHEN eg.status = 'Declined' THEN 1 ELSE 0 END) as declined_guests,
-                FROM event_pans ep
-                LEFT JOIN event_guests eg ON ep.id = eg.event_plan_id
-                WHERE ep.status = 'Approved'
-                GROUP BY ep.id, ep.event_type, ep.client_name, ep.event_date, ep.guest_count, ep.venue
-                ORDER BY ep.event_date DESC`
+                ep.event_type,
+                ep.event_date
+             FROM event_plans ep
+             WHERE ep.status = 'Approved'
+             ORDER BY ep.event_date DESC`
         );
 
         res.json({ success: true, events: result.rows });
     } catch (err) {
-        console.error("Get approved guest events error:", err.message);
+        console.error("Get approved events error:", err.message);
         res.status(500).json({ error: "Server error" });
     }
 });
@@ -277,17 +300,31 @@ router.get('/approved/budget', authenticateToken, async (req, res) => {
             `SELECT 
                 id,
                 event_type,
+                category,
                 client_name,
                 event_date,
                 package,
                 budget,
                 guest_count,
                 venue,
-                partner_name
+                partner_name,
+                expenses
              FROM event_plans 
              WHERE status = 'Approved'
              ORDER BY event_date`
         );
+
+        const eventsWithExpenses = result.rows.map(event => {
+            let parsedExpenses = [];
+            try {
+                parsedExpenses = Array.isArray(event.expenses)
+                ? event.expenses
+                : JSON.parse(event.expenses || '[]');
+            } catch {
+                parsedExpenses = [];
+            }
+            return { ...event, expenses: parsedExpenses };
+        });
         
         res.json({ success: true, events: result.rows });
     } catch (err) {
@@ -303,6 +340,8 @@ router.get('/approved/clients', authenticateToken, async (req, res) => {
             `SELECT 
                 id,
                 client_name,
+                client_email,
+                client_phone,
                 event_type,
                 event_date,
                 package,
