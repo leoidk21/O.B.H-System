@@ -8,7 +8,6 @@ import { FontAwesomeIcon } from "@fortawesome/react-native-fontawesome";
 import { faChevronRight } from "@fortawesome/free-solid-svg-icons";
 import Svg, { Path } from "react-native-svg";
 import { Alert } from "react-native";
-
 import { Guest } from "../../screens/type";
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
@@ -51,9 +50,7 @@ const GuestComponent  = () => {
     }
   }, [searchQuery, invitedGuests]);
 
-  // Handler functions
   const handleSaveRSVPStatus = () => {
-    // This is now handled in handleAddGuest
     setrsvpModal(false);
     setModalVisible(true);
   };
@@ -112,66 +109,6 @@ const GuestComponent  = () => {
           <View>
               <NavigationSlider headerTitle="Guest" />
           </View>
-
-          {/* RSVP STATUS */}
-          <Modal
-              visible={rsvpModal}
-              transparent={true}
-              animationType="fade"
-              onRequestClose={() => setrsvpModal(false)}
-              statusBarTranslucent={true}
-              onDismiss={closersvpModal}
-          >
-              <View style={styles.modalOverlay}>
-                  <View style={styles.modalContainer}>
-                      <View style={styles.closeButtonContainer}>
-                          <Text style={styles.modalTitle}>RSVP Status</Text>
-                          <TouchableOpacity
-                              style={styles.closeBtn}
-                              onPress={handleSaveRSVPStatus}
-                          >
-                              <Text style={styles.saveSideRelationship}>Save</Text>
-                          </TouchableOpacity>
-                      </View>
-                      <View style={styles.underline}></View>
-
-                      {/* RELATIONSHIP */}
-                      <View>
-                        <View style={styles.selectRSVPContainer}>
-                          {["Accepted", "Decline", "Pending"].map(
-                            (label, index) => (
-                              <TouchableOpacity
-                                key={index}
-                                style={[
-                                  styles.selectRSVP,
-                                  {
-                                    backgroundColor: selectedRSVP === index
-                                      ? "#102E50"
-                                      : "#ffffff",
-                                  },
-                                ]}
-                                onPress={() => setSelectedRSVP(index)}
-                              >
-                                <Text
-                                  style={[
-                                    styles.selectedRSVPText,
-                                    {
-                                      color: selectedRSVP === index
-                                        ? "#ffffff"
-                                        : "#000000",
-                                    },
-                                  ]}
-                                >
-                                  {label}
-                                </Text>
-                              </TouchableOpacity>
-                            )
-                          )}
-                        </View>
-                      </View>
-                  </View>
-              </View>
-          </Modal>
 
           {/* SEARCH BAR */}
           <View style={styles.searchBarContainer}>
@@ -334,9 +271,7 @@ const GuestComponent  = () => {
             </TouchableOpacity>
           </View>
         </LinearGradient>
-        <View>
-          <MenuBar activeScreen="Guest"/>
-        </View>
+        <MenuBar activeScreen="Guest"/>
       </SafeAreaView>
     </SafeAreaProvider>
   );

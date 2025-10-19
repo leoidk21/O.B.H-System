@@ -156,11 +156,8 @@ const Payment  = () => {
             </View>
           {/* PAYMENT */}
           </ScrollView>
-
         </LinearGradient>
-        <View>
-          <MenuBar activeScreen={"Payment"} />
-        </View>
+        <MenuBar activeScreen={"Payment"} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

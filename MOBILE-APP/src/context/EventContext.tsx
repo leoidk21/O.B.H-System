@@ -8,6 +8,10 @@ const API_BASE = "https://ela-untraceable-foresakenly.ngrok-free.dev/api";
 const eventKeyFor = (userId: string) => `eventData_${userId}`;
 const flagKeyFor = (userId: string) => `hasSubmittedEvent_${userId}`;
 
+interface EventStatus {
+  status: 'Pending' | 'Approved' | 'Rejected' | 'Completed';
+}
+
 // Interfaces
 interface EventSegment {
   name: string;
@@ -57,6 +61,9 @@ interface EventContextType {
   loadEventData: () => Promise<void>;
   isEventSubmitted: () => Promise<boolean>;
   debugStorageKeys: () => Promise<void>;
+
+  eventStatus: string;
+  refreshEventStatus: () => Promise<void>;
 }
 
 const EventContext = createContext<EventContextType | undefined>(undefined);
@@ -68,6 +75,7 @@ interface EventProviderProps {
 export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const [eventData, setEventData] = useState<Record<string, any>>({});
   const [isInitialized, setIsInitialized] = useState(false);
+  const [eventStatus, setEventStatus] = useState<string>('Pending');
 
   // Load event data from AsyncStorage
   const loadEventData = async () => {
@@ -107,28 +115,38 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const updateEvent = async (key: string, value: any) => {
     const userId = await SecureStore.getItemAsync("userId");
     if (!userId) {
-      console.warn('⚠️ No userId - cannot save');
+      console.log('❌ No userId found for update');
       return;
     }
-    
-    console.log("🧩 updateEvent:", key, "=", typeof value === 'string' ? value : JSON.stringify(value).substring(0, 50));
 
     try {
-      // 🔥 CRITICAL: Always read from AsyncStorage first to get latest data
+      // 🔥 CRITICAL FIX: Always read from AsyncStorage first
       const existingDataString = await AsyncStorage.getItem(eventKeyFor(userId));
       const existingData = existingDataString ? JSON.parse(existingDataString) : {};
       
-      console.log("📖 Storage currently has", Object.keys(existingData).length, "keys");
+      console.log("📖 Storage currently has", Object.keys(existingData).length, "keys for user:", userId);
 
-      // Merge new value with existing storage data
-      const newData = { ...existingData, [key]: value };
+      let newData;
+      
+      if (key === "guests_and_count" && typeof value === "object") {
+        newData = { 
+          ...existingData, // ✅ Use data from AsyncStorage, NOT React state
+          guests: value.guests,
+          guestCount: value.guestCount 
+        };
+      } else {
+        newData = { ...existingData, [key]: value }; // ✅ Use data from AsyncStorage
+      }
 
-      // Update memory state
+      console.log("🆕 New data will have", Object.keys(newData).length, "keys");
+
+      // Update React state
       setEventData(newData);
 
-      // Save back to AsyncStorage
+      // Save to AsyncStorage
       await AsyncStorage.setItem(eventKeyFor(userId), JSON.stringify(newData));
-      console.log(`💾 Saved! Total keys now:`, Object.keys(newData).length);
+      console.log("💾 Saved to AsyncStorage for user:", userId);
+      
     } catch (error) {
       console.error("❌ Failed to save:", error);
     }
@@ -163,8 +181,46 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     console.log('🔄 Event data reset');
   };
 
+  const refreshEventStatus = async () => {
+    try {
+      const userId = await SecureStore.getItemAsync("userId");
+      const token = await SecureStore.getItemAsync("userToken");
+      
+      if (!userId || !token) {
+        console.log('❌ No user ID or token found');
+        return;
+      }
+
+      const response = await fetch(`${API_BASE}/event-plans/status`, {
+        method: "GET",
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "ngrok-skip-browser-warning": "true",
+        },
+      });
+
+      if (response.ok) {
+        const statusData = await response.json();
+        
+        const newStatus = statusData.status || 'Pending';
+        setEventStatus(newStatus);
+        
+      } else {
+        console.log('Server response not OK:', response.status);
+        // If server returns 404, set to 'Not Found' or keep current
+        if (response.status === 404) {
+          setEventStatus('Not Found');
+        }
+      }
+    } catch (error) {
+      console.error('❌ Error refreshing event status:', error);
+    }
+  };
+
   // Guest management
   const addGuest = (guest: Omit<Guest, "id">) => {
+    console.log('👥 ADD GUEST - Before:', eventData.guests?.length || 0);
+    
     const newGuest: Guest = {
       ...guest,
       id: Date.now().toString(),
@@ -173,23 +229,37 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     const currentGuests = eventData.guests || [];
     const updatedGuests = [...currentGuests, newGuest];
 
-    updateEvent("guests", updatedGuests);
-    updateEvent("guestCount", updatedGuests.length);
+    console.log('👥 ADD GUEST - After:', updatedGuests.length);
+
+    updateEvent("guests_and_count", {
+      guests: updatedGuests,
+      guestCount: updatedGuests.length
+    });
   };
 
   const updateGuest = (id: string, updates: Partial<Guest>) => {
+    console.log('👥 UPDATE GUEST - ID:', id, 'Updates:', updates);
+
     const currentGuests = eventData.guests || [];
     const updatedGuests = currentGuests.map((guest: Guest) =>
       guest.id === id ? { ...guest, ...updates } : guest
     );
+
     updateEvent("guests", updatedGuests);
   };
 
   const removeGuest = (id: string) => {
+    console.log('👥 REMOVE GUEST - ID:', id);
+    
     const currentGuests = eventData.guests || [];
     const updatedGuests = currentGuests.filter((guest: Guest) => guest.id !== id);
-    updateEvent("guests", updatedGuests);
-    updateEvent("guestCount", updatedGuests.length);
+    
+    console.log('👥 REMOVE GUEST - Before:', currentGuests.length, 'After:', updatedGuests.length);
+
+    updateEvent("guests_and_count", {
+      guests: updatedGuests,
+      guestCount: updatedGuests.length
+    });
   };
 
   const getGuests = (): Guest[] => {
@@ -304,8 +374,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
 
       const result = await response.json();
       console.log('✅ Submission successful');
-
-      // Mark as submitted
+      
       await markEventAsSubmitted();
 
       return result;
@@ -335,19 +404,32 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     }
   };
 
-  // Load data on mount (only once)
   useEffect(() => {
-    if (!isInitialized) {
-      loadEventData();
-    }
-  }, [isInitialized]);
+    const initializeEventContext = async () => {
+      const userId = await SecureStore.getItemAsync("userId");
+      const token = await SecureStore.getItemAsync("userToken");
 
+      if (!userId || !token) {
+        console.log('❌ No user credentials found, skipping load');
+        setIsInitialized(true);
+        return;
+      }
+
+      console.log(`👤 Initializing for user ${userId}`);
+      await loadEventData();
+      await refreshEventStatus();
+      setIsInitialized(true);
+    };
+
+    initializeEventContext();
+  }, []);
 
   return (
     <EventContext.Provider
       value={{
         eventData,
         updateEvent,
+        eventStatus,
         saveEventToBackend,
         calculateCountdown,
         submitEventToDesktop,
@@ -362,6 +444,7 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
         loadEventData,
         isEventSubmitted,
         debugStorageKeys,
+        refreshEventStatus,
       }}
     >
       {children}

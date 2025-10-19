@@ -404,8 +404,8 @@ const Schedule = () => {
                             </View>
                         </View>
                     </Modal>
-                    <MenuBar activeScreen="Schedule"/>
                 </LinearGradient>
+                <MenuBar activeScreen="Schedule"/>
             </SafeAreaView>
         </SafeAreaProvider>
     );

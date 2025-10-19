@@ -15,6 +15,7 @@ import { EventIcon } from "../../icons/EventIcon";
 import { ScheduleIcon } from "../../icons/ScheduleIcon";
 import { GuestIcon } from "../../icons/GuestIcon";
 import { BudgetIcon } from "../../icons/BudgetIcon";
+import { ESignatureIcon } from "../../icons/ESignatureIcon";
 import { ChecklistIcon } from "../../icons/ChecklistIcon";
 
 import { getUserData } from "../../auth/user-auth"; 
@@ -278,7 +279,7 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         marginTop: hp("2.5%"),
-        marginLeft: wp("6%"),
+        marginLeft: wp("4%"),
     },
 
     notifAccountContainer: {
@@ -286,7 +287,7 @@ const styles = StyleSheet.create({
         flexDirection: "row",
         alignItems: "center",
         marginTop: hp("2.5%"),
-        marginRight: wp("6%"),
+        marginRight: wp("4%"),
     },
 
     notifAccPng: {

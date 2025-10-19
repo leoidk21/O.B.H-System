@@ -363,9 +363,8 @@ const Budget: React.FC = () => {
               </View>
             </View>
           </Modal>
-
-          <MenuBar activeScreen="Budget" />
         </LinearGradient>
+        <MenuBar activeScreen="Budget" />
       </SafeAreaView>
     </SafeAreaProvider>
   );

@@ -4,6 +4,7 @@ import { useNavigation } from "@react-navigation/native";
 import { NavigationProp } from "@react-navigation/native";
 import { RootStackParamList } from "../../type";
 import colors from "../../config/colors";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from "react-native-responsive-screen";
 
 // Import your icons
@@ -19,6 +20,7 @@ type MenuBarProps = {
 
 const MenuBar: React.FC<MenuBarProps> = ({ activeScreen }) => {
   const navigation = useNavigation<NavigationProp<RootStackParamList>>();
+  const insets = useSafeAreaInsets();
 
   const navItems = [
     { label: "Home", screen: "Home", icon: HomeIcon },
@@ -29,7 +31,7 @@ const MenuBar: React.FC<MenuBarProps> = ({ activeScreen }) => {
   ];
 
   return (
-    <View style={styles.navigationContainer}>
+    <View style={[styles.navigationContainer, { paddingBottom: insets.bottom }]}>
       {navItems.map((item, index) => {
         const Icon = item.icon;
         const active = activeScreen === item.screen;

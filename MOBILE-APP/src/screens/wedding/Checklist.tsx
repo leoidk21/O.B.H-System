@@ -176,11 +176,8 @@ const Checklist  = () => {
               </View>
           </Modal>
           {/* ===== MODAL ===== */}
-         
         </LinearGradient>
-        <View>
-          <MenuBar activeScreen={"Checklist"} />
-        </View>
+        <MenuBar activeScreen={"Checklist"} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

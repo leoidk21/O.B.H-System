@@ -40,12 +40,12 @@ import { useGuestManagement } from './src/screens/wedding/Hook/useGuestManagemen
 import NavigationSlider from './src/screens/wedding/ReusableComponents/NavigationSlider';
 import MenuBar from './src/screens/wedding/ReusableComponents/MenuBar';
 
-import { HomeIcon, EventIcon, GuestIcon, ScheduleIcon, BudgetIcon, ChecklistIcon, VenueIcon }
+import { HomeIcon, EventIcon, GuestIcon, ScheduleIcon, BudgetIcon, ChecklistIcon, ESignatureIcon }
   from "./src/screens/icons";
 
 import { EventSvg } from './src/screens/icons/svg/EventSvg';
 import { BudgetSvg } from './src/screens/icons/svg/BudgetSvg';
-import { VenueSvg } from './src/screens/icons/svg/VenueSvg';
+import { ESignatureSvg } from './src/screens/icons/svg/ESignatureSvg';
 import { ChecklistSvg } from './src/screens/icons/svg/ChecklistSvg';
 import { GuestSvg } from './src/screens/icons/svg/GuestSvg';
 import { ScheduleSvg } from './src/screens/icons/svg/ScheduleSvg';
@@ -102,7 +102,7 @@ export default function App() {
             <Stack.Screen name="GuestIcon" component={GuestIcon} />
             <Stack.Screen name="ScheduleIcon" component={ScheduleIcon} />
             <Stack.Screen name="BudgetIcon" component={BudgetIcon} />
-            <Stack.Screen name="VenueIcon" component={VenueIcon} />
+            <Stack.Screen name="ESignatureIcon" component={ESignatureIcon} />
             <Stack.Screen name="ChecklistIcon" component={ChecklistIcon} />
 
             <Stack.Screen name="EventSvg" component={EventSvg} />
@@ -111,6 +111,7 @@ export default function App() {
             <Stack.Screen name="GuestSvg" component={GuestSvg} />
             <Stack.Screen name="ScheduleSvg" component={ScheduleSvg} />
             <Stack.Screen name="GallerySvg" component={GallerySvg} />
+            <Stack.Screen name="ESignatureSvg" component={ESignatureSvg} />
             <Stack.Screen name="AccountSvg" component={AccountSvg} />
 
             <Stack.Screen name="NavigationSlider" component={NavigationSlider} />

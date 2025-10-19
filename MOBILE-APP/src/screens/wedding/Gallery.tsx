@@ -105,9 +105,7 @@ const Gallery  = () => {
           </ScrollView>
           {/* ===== CONTENT ===== */}
         </LinearGradient>
-        <View>
-          <MenuBar activeScreen={"Gallery"} />
-        </View>
+        <MenuBar activeScreen={"Gallery"} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

@@ -46,11 +46,8 @@ const Notification  = () => {
                     </View>
             </View>
           {/* ===== CONTENT ===== */}
-        
         </LinearGradient>
-        <View>
-          <MenuBar activeScreen={"Notification"} />
-        </View>
+        <MenuBar activeScreen={"Notification"} />
       </SafeAreaView>
     </SafeAreaProvider>
   );

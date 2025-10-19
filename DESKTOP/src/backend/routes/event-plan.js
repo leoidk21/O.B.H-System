@@ -6,6 +6,19 @@ const router = express.Router();
 const fs = require('fs');
 const path = require('path');
 
+// FIXED: GET /event-plans/status - Correct parameter handling
+router.get('/status', verifMobileAuth, async (req, res) => {
+    const numericUserId = parseInt(req.user.id);
+    const result = await pool.query(`
+        SELECT status, event_type, client_name, event_date, submitted_at
+        FROM event_plans
+        WHERE user_id = $1
+        ORDER BY submitted_at DESC
+        LIMIT 1
+    `, [numericUserId]);
+    res.json({ status: result.rows[0]?.status || 'Pending' });
+});
+
 // POST /submit - Create a new event plan
 router.post('/submit', verifMobileAuth, async (req, res) => {
     try {
@@ -72,7 +85,7 @@ router.post('/submit', verifMobileAuth, async (req, res) => {
                 0.00,
                 e_signature_data || eSignature,
                 'Pending',
-                JSON.stringify(budget || [])
+                JSON.stringify(budget || []),
             ]
         );
 
@@ -107,7 +120,7 @@ router.get('/', verifMobileAuth, async (req, res) => {
         console.log('Fetching all event plans for user:', req.user.id);
         
         const result = await pool.query(
-            'SELECT * FROM event_plans WHERE user_id = $1 ORDER BY created_at DESC',
+            'SELECT * FROM event_plans WHERE user_id = $1 ORDER BY submitted_at DESC',
             [req.user.id]
         );
 
@@ -178,8 +191,8 @@ router.delete('/:id', verifMobileAuth, async (req, res) => {
         client.release();
     }
 });
-    
-// PUT /event-plans/:id/status - Update event status
+
+// PUT /event-plans/:id/status - Update event status (SIMPLIFIED)
 router.put('/:id/status', async (req, res) => {
     try {
         const { id } = req.params;
@@ -187,13 +200,13 @@ router.put('/:id/status', async (req, res) => {
 
         console.log(`Updating event ${id} status to: ${status}`);
 
-        const validStatuses = ['Pending', 'Approved', 'Rejected'];
+        const validStatuses = ['Pending', 'Approved', 'Rejected', 'Completed'];
         if (!validStatuses.includes(status)) {
             return res.status(400).json({ error: 'Invalid status' });
         }
 
         const result = await pool.query(
-            'UPDATE event_plans SET status = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2 RETURNING *',
+            'UPDATE event_plans SET status = $1 WHERE id = $2 RETURNING *',
             [status, id]
         );
 
@@ -203,10 +216,10 @@ router.put('/:id/status', async (req, res) => {
 
         res.json({
             message: `Event status updated to ${status}`,
-            event_plan: result.rows[0]
+            status: status
         });
     } catch (error) {
-        console.error(' Error updating event status:', error);
+        console.error('Error updating event status:', error);
         res.status(500).json({ error: 'Server error while updating event status' });
     }
 });

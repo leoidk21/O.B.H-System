@@ -13,7 +13,6 @@ import { login } from '../auth/user-auth';
 import { useEvent } from '../../context/EventContext';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-
 const SignIn = () => {
   const [isEmailFocused, setIsEmailFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
@@ -58,7 +57,6 @@ const SignIn = () => {
       console.log('Loading existing event data for user...');
       await loadEventData();
 
-      // Navigate to home
       navigation.navigate('Home');
     } catch (err: any) {
       Alert.alert("Error", err.error || "Invalid email or password");

@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { LinearGradient } from "expo-linear-gradient";
-import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView, useSafeAreaInsets  } from "react-native-safe-area-context";
 import { Animated, StyleSheet, Text, View, Image, TouchableOpacity, ScrollView } from "react-native";
 import { widthPercentageToDP as wp, heightPercentageToDP as hp} from "react-native-responsive-screen";
 import { useFonts } from "expo-font";
@@ -22,7 +22,7 @@ import { ChecklistSvg } from "../icons/svg/ChecklistSvg";
 import { ScheduleSvg } from "../icons/svg/ScheduleSvg";
 import { BudgetSvg } from "../icons/svg/BudgetSvg";
 import { GuestSvg } from "../icons/svg/GuestSvg";
-import { VenueSvg } from "../icons/svg/VenueSvg";
+import { ESignatureSvg } from "../icons/svg/ESignatureSvg";
 import { GallerySvg } from "../icons/svg/GallerySvg";
 import { AccountSvg } from "../icons/svg/AccountSvg";
 
@@ -54,7 +54,7 @@ const Home = () => {
       { label: "Schedule", image: ScheduleSvg, route: "Schedule" },
       { label: "Budget", image: BudgetSvg, route: "Budget" },
       { label: "Guest", image: GuestSvg, route: "Guest" },
-      // { label: "Venue", image: VenueSvg, route: "Venue" },
+      { label: "ESignature", image: ESignatureSvg, route: "ESignature" },
       { label: "Gallery", image: GallerySvg, route: "Gallery" },
       { label: "Account", image: AccountSvg, route: "Account" },
    ];
@@ -152,23 +152,15 @@ const Home = () => {
                style={{ flex: 1 }}
             >
             {/* HEADER */}
-               <View>
-                  <NavigationSlider headerTitle="Home" />
-               </View>
+            <View>
+               <NavigationSlider headerTitle="Home" />
+            </View>
             {/* HEADER */}
-            {/* Main Content Container */}
             <View>  
-
-            {/* <View>
-               <TouchableOpacity onPress={testSecureStore}>
-                  <Text>Check Storage</Text>
-               </TouchableOpacity>
-            </View> */}
-
                <ScrollView
                      contentContainerStyle={{ 
                         flexGrow: 1,
-                        paddingBottom: hp("16%") 
+                        paddingBottom: hp("14%")
                      }}
                      showsVerticalScrollIndicator={false}
                   >
@@ -205,8 +197,6 @@ const Home = () => {
                      </View>
                   </View>
                   {/* COUNTDOWN */}
-
-
 
                   {/* ICON SECTION */}
                   <LinearGradient
@@ -327,12 +317,75 @@ const Home = () => {
                      </View>
                   </View>
                   {/* CHECKLIST */}
+
+                  <View style={styles.notesContainer}>
+                     <Text style={styles.notesText}>Complete required fields to submit.</Text>
+
+                     <ScrollView 
+                        horizontal 
+                        showsHorizontalScrollIndicator={false}
+                        contentContainerStyle={styles.scrollContainer}
+                     >
+                        <TouchableOpacity
+                           style={styles.screenContainer}
+                           // onPress={() => navigation.navigate("Schedule" as never)}
+                        >
+                           <View style={styles.screenSection}>
+                              <Text style={styles.screenSectionText}>Schedule</Text>
+                           </View>
+                           <View style={styles.screenItem}>
+                              <Text style={styles.screenItemText}>Wedding Ceremony</Text>
+                           <Text style={styles.screenItemText}>
+                              {formatEventDate(eventData.event_date)}
+                           </Text>
+                           </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                           style={styles.screenContainer}
+                           // onPress={() => navigation.navigate("Guest" as never)}
+                        >
+                           <View style={styles.screenSection}>
+                              <Text style={styles.screenSectionText}>Guests</Text>
+                           </View>
+                           <View style={styles.screenItem}>
+                              <Text style={styles.screenItemText}>Total Guests</Text>
+                           <Text style={styles.screenItemText}>{eventData.guest_range}</Text>
+                           </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                           style={styles.screenContainer}
+                           // onPress={() => navigation.navigate("Budget" as never)}
+                        >
+                           <View style={styles.screenSection}>
+                              <Text style={styles.screenSectionText}>Budget</Text>
+                           </View>
+                           <View style={styles.screenItem}>
+                              <Text style={styles.screenItemText}>Total Budget</Text>
+                           <Text style={styles.screenItemText}>
+                              {eventData.package_price}
+                           </Text>
+                           </View>
+                        </TouchableOpacity>
+
+                        <TouchableOpacity
+                           style={styles.screenContainer}
+                           // onPress={() => navigation.navigate("ESignature" as never)}
+                        >
+                           <View style={styles.screenSection}>
+                              <Text style={styles.screenSectionText}>E-Signature</Text>
+                           </View>
+                           <View style={styles.screenItem}>
+                              <Text style={styles.screenItemText}></Text>
+                           </View>
+                        </TouchableOpacity>
+                     </ScrollView>
+                  </View>
                </ScrollView>
             </View>
             </LinearGradient>
-            <View>
-               <MenuBar activeScreen="Home"/>
-            </View>
+            <MenuBar activeScreen="Home"/>
          </SafeAreaView>
       </SafeAreaProvider>
    );
@@ -352,7 +405,7 @@ const styles = StyleSheet.create({
    },
 
    weddingImage: {
-      width: wp("88%"),
+      width: wp("90%"),
       height: wp("50%"),
       marginTop: hp("2.5%"),
       borderRadius: wp("2.5%"),
@@ -364,7 +417,7 @@ const styles = StyleSheet.create({
       flexDirection: "row",
       alignItems: "center",
       borderRadius: wp("2.5%"),  
-      marginHorizontal: wp("6%"),
+      marginHorizontal: wp("4.5%"),
       paddingHorizontal: wp("5%"),   
       backgroundColor: colors.white,
    },
@@ -464,7 +517,7 @@ const styles = StyleSheet.create({
       marginTop: hp("1.5%"),
       borderRadius: wp("2.5%"),
       paddingBottom: hp("1.5%"),
-      marginHorizontal: wp("6%"),
+      marginHorizontal: wp("4.5%"),
       backgroundColor: colors.white,
    },
 
@@ -545,7 +598,7 @@ const styles = StyleSheet.create({
       left: 0,
       right: 0,
       bottom: 0,
-      width: "88%",
+      width: "90%",
       marginTop: hp("2.5%"),
       borderRadius: wp("2.5%"),
       backgroundColor: "rgba(0, 0, 0, 0.35)",
@@ -713,13 +766,13 @@ const styles = StyleSheet.create({
    },
 
    iconSection: {
-      width: wp("88%"),  
+      width: wp("90%"),  
       alignSelf: "center",
       marginTop: hp("1.5%"),
       paddingHorizontal: wp("2%"),
       borderRadius: wp("2.5%"),   
       borderWidth: 1,
-      borderColor: colors.border,
+      borderColor: colors.borderv2,
       // iOS
       shadowColor: 'rgba(216, 197, 170, 0.25)',
       shadowOffset: { width: 0, height: 4 },
@@ -757,6 +810,72 @@ const styles = StyleSheet.create({
       resizeMode: "contain",
    },
 
+   notesContainer: {
+      marginTop: hp("1.5%"),
+      paddingHorizontal: wp("5%"),
+      paddingVertical: hp("1.5%"),
+      backgroundColor: '#FAF9F6',
+   },
+   
+   notesText: {
+      fontSize: wp("4%"),
+      color: colors.borderv4,
+      fontFamily: "Loviena",
+      marginLeft: wp("1%"),
+      marginBottom: hp("1.5%"),
+   },
+
+   screenContainer: {
+      borderWidth: 0.5,
+      borderColor: '#C6A664',
+      width: wp("60%"),
+      marginBottom: hp("1%"),
+      borderRadius: wp("2%"),
+      justifyContent: "center",
+      paddingVertical: hp("1.5%"),
+      paddingHorizontal: wp("4%"),
+      backgroundColor: colors.white,
+      borderLeftWidth: 5,
+      borderLeftColor: '#C6A664',
+   },
+
+   screenSection: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+   },
+
+   screenSectionText: {
+      fontSize: wp("4%"),
+      fontFamily: "Poppins",
+   },
+
+   viewScreens: {},
+
+   viewScreenText: {
+      fontSize: wp("3.4%"),
+      fontFamily: "Poppins",
+      lineHeight: wp("4.5%"),
+   },
+   
+   viewAllScreens: {
+      gap: 8,
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+   },
+   
+   screenItem: {},
+   screenItemText: {
+      fontSize: wp("3.4%"),
+      fontFamily: "Poppins",
+   },
+
+   scheduleItemDate: {},
+
+   scrollContainer: {
+      gap: 10,
+   },
 });
 
 export default Home;

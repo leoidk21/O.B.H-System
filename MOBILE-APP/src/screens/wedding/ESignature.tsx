@@ -6,6 +6,8 @@ import { widthPercentageToDP as wp, heightPercentageToDP as hp} from "react-nati
 import colors from "../config/colors";
 import SignatureScreen from "react-native-signature-canvas";
 import { Alert } from "react-native";
+import { NavigationProp, ParamListBase } from '@react-navigation/native';
+import { useNavigation } from '@react-navigation/native';
 
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
@@ -26,6 +28,7 @@ const ESignature  = () => {
   const ref = useRef<any>(null);
   const [signature, setSignature] = useState<string | null>(null);
   const [showSubmissionModal, setShowSubmissionModal] = useState(false);
+  const navigation: NavigationProp<ParamListBase> = useNavigation();
 
   // Step 1: Handle signature capture
   const handleSaveSignature = () => {
@@ -42,14 +45,16 @@ const ESignature  = () => {
     setShowSubmissionModal(true);
   };
 
-    // Step 3: Handle final submission
+  // Step 3: Handle final submission
   const handleConfirmSubmission = async () => {
     try {
-      await submitEventToDesktop();
-      Alert.alert('Success', 'Event submitted successfully!');
-      setShowSubmissionModal(false);
+        await submitEventToDesktop();
+        Alert.alert('Success', 'Event submitted successfully!');
+        setShowSubmissionModal(false);
+    
+        navigation.navigate('Event' as never);
     } catch (error) {
-      Alert.alert('Error', 'Failed to submit event. Please try again.');
+        Alert.alert('Error', 'Failed to submit event. Please try again.');
     }
   };
 
@@ -168,7 +173,6 @@ const ESignature  = () => {
                             <Text style={styles.reviewText}>Please review the following information:</Text>
                             
                             <ScrollView style={styles.reviewContainer}>
-                                
                                 {/* Part 1: Basic Event Info */}
                                 <View style={styles.section}>
                                     <Text style={styles.sectionTitle}>Event Details</Text>
