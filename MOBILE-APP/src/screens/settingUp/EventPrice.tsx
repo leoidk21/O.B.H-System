@@ -12,7 +12,7 @@ import { widthPercentageToDP as wp, heightPercentageToDP as hp } from "react-nat
 import { useEvent } from '../../context/EventContext';
 
 const EventPrice = () => {
-  const { updateEvent, eventData } = useEvent();
+  const { updateEvent, debugStorageKeys } = useEvent();
 
   const navigation: NavigationProp<ParamListBase> = useNavigation();
   const packages = [
@@ -75,10 +75,12 @@ const EventPrice = () => {
     },
   ];
 
-  const handlePackageSelect = (selectedPackage: any) => {
-    updateEvent('selected_package', selectedPackage);
-    updateEvent('package_price', selectedPackage.price);
-    updateEvent('guest_range', selectedPackage.pax);
+  const handlePackageSelect = async (selectedPackage: any) => {
+    await updateEvent('selected_package', selectedPackage);
+    await updateEvent('package_price', selectedPackage.price);
+    await updateEvent('guest_range', selectedPackage.pax);
+    await debugStorageKeys();
+
     navigation.navigate('ClientsName');
   };
 

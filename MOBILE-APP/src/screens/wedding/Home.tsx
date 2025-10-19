@@ -27,6 +27,7 @@ import { GallerySvg } from "../icons/svg/GallerySvg";
 import { AccountSvg } from "../icons/svg/AccountSvg";
 
 import { useEvent } from '../../context/EventContext';
+import * as SecureStore from 'expo-secure-store';
 
 type HomeScreenNavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -79,7 +80,7 @@ const Home = () => {
       }));
    };
 
-   const { eventData, calculateCountdown } = useEvent();
+   const { eventData, debugStorageKeys, loadEventData } = useEvent();
    const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
 
    useEffect(() => {
@@ -120,6 +121,29 @@ const Home = () => {
     });
   };
 
+   // const testSecureStore = async () => {
+   //    try {
+   //       console.log('🧪 TESTING SECURESTORE...');
+         
+   //       // Test 1: Write test data
+   //       await SecureStore.setItemAsync('test_key', 'test_value');
+   //       console.log('✅ Test data written');
+         
+   //       // Test 2: Read immediately
+   //       const immediateRead = await SecureStore.getItemAsync('test_key');
+   //       console.log('✅ Immediate read:', immediateRead);
+         
+   //       // Test 3: Close and reopen app manually, then check this
+   //       const storedUserId = await SecureStore.getItemAsync('userId');
+   //       const storedEventData = await SecureStore.getItemAsync(`eventData_${storedUserId}`);
+   //       console.log('✅ UserId in storage:', storedUserId);
+   //       console.log('✅ EventData exists after restart:', !!storedEventData);
+         
+   //    } catch (error) {
+   //       console.error('❌ SecureStore test failed:', error);
+   //    }
+   // };
+
    return (
       <SafeAreaProvider>
          <SafeAreaView style={{ flex: 1 }}>
@@ -134,6 +158,13 @@ const Home = () => {
             {/* HEADER */}
             {/* Main Content Container */}
             <View>  
+
+            {/* <View>
+               <TouchableOpacity onPress={testSecureStore}>
+                  <Text>Check Storage</Text>
+               </TouchableOpacity>
+            </View> */}
+
                <ScrollView
                      contentContainerStyle={{ 
                         flexGrow: 1,
@@ -174,6 +205,8 @@ const Home = () => {
                      </View>
                   </View>
                   {/* COUNTDOWN */}
+
+
 
                   {/* ICON SECTION */}
                   <LinearGradient

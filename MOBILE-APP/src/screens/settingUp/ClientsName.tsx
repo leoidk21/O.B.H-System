@@ -17,16 +17,19 @@ import { useEvent } from '../../context/EventContext';
 const ClientsName = () => {
   const navigation: NavigationProp<ParamListBase> = useNavigation();
 
-  const { updateEvent, eventData } = useEvent();
+  const { updateEvent, debugStorageKeys } = useEvent();
   const [myName, setMyName] = useState('');
   const [partnerName, setPartnerName] = useState('');
 
-  const handleContinue = () => {
-    if (myName.trim() && partnerName.trim()){
+  const handleContinue = async () => {
+    if (myName.trim() && partnerName.trim()) {
+      // Wait for all updates to complete
+      await updateEvent('client_name', myName.trim());
+      await updateEvent('partner_name', partnerName.trim());  
+      await updateEvent('full_client_name', `${myName.trim()} & ${partnerName.trim()}`);
+      await debugStorageKeys();
 
-      updateEvent('client_name', myName.trim());
-      updateEvent('partner_name', partnerName.trim());  
-      updateEvent('full_client_name', `${myName.trim()} & ${partnerName.trim()}`);
+      // Navigate after data is saved
       navigation.navigate("EventDate");
     } else {
       Alert.alert('Please enter both names to continue.');

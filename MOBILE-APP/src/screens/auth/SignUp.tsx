@@ -9,12 +9,16 @@ import { Alert } from 'react-native';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 
 import { signup } from '../auth/user-auth';
+import { useEvent } from '../../context/EventContext';
+import * as SecureStore from 'expo-secure-store';
 
 const SignUp = () => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  
+  const { resetEventSubmission, loadEventData } = useEvent(); // ADD THIS
 
   const handleSignUp = async () => {
     console.log('Values:', { firstName, lastName, email });
@@ -24,23 +28,42 @@ const SignUp = () => {
       return;
     }
 
-    // Validate email format
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
-        Alert.alert("Error", "Please enter a valid email address");
-        return;
+    if (!emailRegex.test(email)) {
+      Alert.alert("Error", "Please enter a valid email address");
+      return;
     }
 
     try {
-      const user = await signup(
+      // 1. Sign up via API
+      const data = await signup(
         firstName.trim(),
         lastName.trim(), 
         email.trim(), 
         password.trim()
       );
+      
+      const { token, user } = data; // ADD THIS - get the response data
+      console.log('🆕 NEW USER SIGNED UP:', user.id);
+
+      // 2. ⚠️ CRITICAL: Clear any previous user data
+      await resetEventSubmission?.();
+
+      // 3. ⚠️ CRITICAL: Store NEW user credentials
+      await SecureStore.setItemAsync('userToken', token);
+      await SecureStore.setItemAsync('userId', String(user.id));
+      await SecureStore.setItemAsync('userEmail', user.email);
+      
+      console.log('✅ New user credentials stored:', user.id);
+
+      // 4. Load fresh data for new user
+      await loadEventData();
+
       Alert.alert("Success", "Account created successfully!");
       navigation.navigate("ChooseEvent");
+      
     } catch (err: any) {
+      console.error('Signup error:', err);
       Alert.alert("Error", err.error || "Something went wrong");
     }
   };

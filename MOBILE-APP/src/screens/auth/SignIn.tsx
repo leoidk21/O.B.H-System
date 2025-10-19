@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react'
-import { StyleSheet, Text, View, Image, TextInput , TouchableOpacity, TouchableWithoutFeedback, Keyboard} from 'react-native';
+import { StyleSheet, Text, View, Image, TextInput , TouchableOpacity, TouchableWithoutFeedback, Keyboard, Button} from 'react-native';
 import { SafeAreaView, SafeAreaProvider } from 'react-native-safe-area-context';
 import { LinearGradient } from 'expo-linear-gradient';
 import colors from '../config/colors';
@@ -11,6 +11,8 @@ import { Alert } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { login } from '../auth/user-auth';
 import { useEvent } from '../../context/EventContext';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+
 
 const SignIn = () => {
   const [isEmailFocused, setIsEmailFocused] = useState(false);
@@ -25,7 +27,8 @@ const SignIn = () => {
   };
 
   const navigation: NavigationProp<ParamListBase> = useNavigation();
-  const { resetEventSubmission, loadEventData } = useEvent();
+  const { loadEventData } = useEvent();
+    const { eventData } = useEvent();
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -37,22 +40,25 @@ const SignIn = () => {
       const data = await login(email, password);
       const { token, user } = data;
 
-      console.log('🔄 Logging in as:', user.id);
+      console.log('Logging in as:', user.id);
 
-      // 1️⃣ Store user info first
+      // Store user info first
       await SecureStore.setItemAsync('userToken', token);
       await SecureStore.setItemAsync('userId', String(user.id));
       await SecureStore.setItemAsync('userEmail', user.email);
-      console.log('✅ User credentials stored.');
+      console.log('User credentials stored.');
 
-      // 2️⃣ THEN reset only that user's previous event data (if any)
-      await resetEventSubmission?.();
+      // Check submission status (optional logging)
+      const hasSubmitted = await SecureStore.getItemAsync(`hasSubmittedEvent_${user.id}`);
+      console.log(hasSubmitted === 'true' 
+        ? 'User has previously submitted event - keeping data intact'
+        : 'No previous submission or has draft data');
 
-      // 3️⃣ Load event data AFTER the userId exists
-      console.log('📦 Loading existing event data for user...');
+      // Load event data (preserves both submitted and draft data)
+      console.log('Loading existing event data for user...');
       await loadEventData();
 
-      // 4️⃣ Continue navigation
+      // Navigate to home
       navigation.navigate('Home');
     } catch (err: any) {
       Alert.alert("Error", err.error || "Invalid email or password");
@@ -60,6 +66,33 @@ const SignIn = () => {
       setLoading(false);
     }
   };
+
+  // const debugCurrentStorage = async () => {
+  //   const userId = await SecureStore.getItemAsync('userId');
+  //   if (userId) {
+  //     const stored = await AsyncStorage.getItem(`eventData_${userId}`);
+  //     console.log('=== CURRENT STORAGE STATE ===');
+  //     console.log('Total keys:', stored ? Object.keys(JSON.parse(stored)).length : 0);
+  //     console.log('All keys:', stored ? Object.keys(JSON.parse(stored)) : []);
+  //     console.log('=============================');
+  //   }
+  // };
+
+  // const checkAllUsers = async () => {
+  //   console.log('🔍 CHECKING ALL USERS IN ASYNCSTORAGE:');
+    
+  //   // Get all keys from AsyncStorage
+  //   const allKeys = await AsyncStorage.getAllKeys();
+  //   const eventDataKeys = allKeys.filter(key => key.startsWith('eventData_'));
+    
+  //   console.log('📋 Users with event data:', eventDataKeys);
+    
+  //   for (const key of eventDataKeys) {
+  //     const data = await AsyncStorage.getItem(key);
+  //     const parsed = JSON.parse(data || '{}');
+  //     console.log(`👤 ${key}:`, Object.keys(parsed).length, 'keys');
+  //   }
+  // };
 
   return (
     <SafeAreaProvider>
@@ -81,12 +114,24 @@ const SignIn = () => {
             <Text style={[styles.topText, { fontSize: wp('5.5%') }]}>Login</Text>
           </View>
 
+          {/* <View>
+            <TouchableOpacity onPress={debugCurrentStorage}>
+              <Text>Check Storage</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View>
+            <TouchableOpacity onPress={checkAllUsers}>
+              <Text>Check DWADADAW</Text>
+            </TouchableOpacity>
+          </View> */}
+
           <View style={styles.formContainer}>
             <TextInput
               ref={emailRef}
               placeholder='Email' 
               value={email}
-              onChangeText={setEmail}           
+              onChangeText={setEmail} 
               keyboardType="email-address"
               autoCapitalize="none"
               autoComplete="email"

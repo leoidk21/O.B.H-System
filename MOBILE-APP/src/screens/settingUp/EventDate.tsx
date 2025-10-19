@@ -25,9 +25,9 @@ const ClientsName = () => {
   const [selectedDate, setSelectedDate] = useState("");
   const [formattedDate, setFormattedDate] = useState(""); 
 
-  const { updateEvent, eventData } = useEvent();
+  const { updateEvent, debugStorageKeys } = useEvent();
 
-  const handleDateSelect = (rawDate: string) => {
+  const handleDateSelect = async   (rawDate: string) => {
     setSelectedDate(rawDate);
 
     const date = new Date(rawDate);
@@ -39,16 +39,19 @@ const ClientsName = () => {
     setFormattedDate(formatted);
 
     // Save to EventContext
-    updateEvent('event_date', rawDate);
-    updateEvent('formatted_event_date', formatted);
+    await updateEvent('event_date', rawDate);
+    await updateEvent('formatted_event_date', formatted);
+
+    await debugStorageKeys();
   };
 
-  const handleCreateEvent = () => {
+  const handleCreateEvent = async () => {
     if (!selectedDate) {
       Alert.alert('Please select an event date');
       return;
     }
-    // Navigate to CompanyPolicy
+
+    await new Promise<void>((resolve) => setTimeout(() => resolve(), 100));
     navigation.navigate("CompanyPolicy");
   };
 

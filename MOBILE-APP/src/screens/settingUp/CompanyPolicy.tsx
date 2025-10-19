@@ -8,10 +8,9 @@ import { NavigationProp, ParamListBase, useFocusEffect } from "@react-navigation
 import { LinearGradient } from "expo-linear-gradient";
 import colors from "../config/colors";
 import CheckBox from "react-native-check-box";
-
+import * as SecureStore from 'expo-secure-store';
 import { useEvent } from '../../context/EventContext';
-
-// import Collapsible from "react-native-collapsible";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from "react-native-responsive-screen";
 
 type PolicyItem = {
@@ -65,57 +64,119 @@ const policies: PolicyItem[] = [
 const CompanyPolicy = () => {
   const [accepted, setAccepted] = useState(false);
   const [showReviewModal, setShowReviewModal] = useState(false);
-  const { eventData, saveEventToBackend } = useEvent();
-  const navigation: NavigationProp<ParamListBase> = useNavigation();
   const [activeIndex, setActiveIndex] = useState<number | null>(null);
+  const { eventData, saveEventToBackend, debugStorageKeys } = useEvent();
+  const navigation = useNavigation<NavigationProp<ParamListBase>>();
 
-  // ... DATA COLLECTED FROM PREVIOUS SCREENS ... //
+  // 🔍 DIAGNOSTIC: Check data when screen loads
+  useEffect(() => {
+    const checkDataOnMount = async () => {
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.log('🔍 COMPANY POLICY SCREEN MOUNTED');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      
+      const userId = await SecureStore.getItemAsync("userId");
+      console.log('👤 UserId:', userId);
+      
+      // Check memory
+      console.log('📝 EventData in memory:');
+      console.log('   Keys:', Object.keys(eventData));
+      console.log('   Client:', eventData.client_name);
+      console.log('   Partner:', eventData.partner_name);
+      console.log('   Date:', eventData.event_date);
+      console.log('   Type:', eventData.event_type);
+      console.log('   Price:', eventData.package_price);
+      
+      // Check storage
+      if (userId) {
+        const stored = await AsyncStorage.getItem(`eventData_${userId}`);
+        console.log('💾 Storage status:', !!stored);
+        
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          console.log('💾 Stored data keys:', Object.keys(parsed));
+          console.log('💾 Stored client:', parsed.client_name);
+        } else {
+          console.warn('⚠️ NO DATA IN STORAGE!');
+        }
+      }
+      
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    };
+    
+    checkDataOnMount();
+  }, []);
+
   const handleContinue = () => {
     if (!accepted) {
       Alert.alert("Please accept the Company Policy to proceed.");
       return;
     }
 
-    setShowReviewModal(true);
-
-    console.log('Final Review - All Event Data:');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    console.log('📋 REVIEW MODAL - Data Check:');
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
     console.log('Package:', eventData.selected_package);
-    console.log('Price:', eventData.event_price);
+    console.log('Price:', eventData.package_price);
     console.log('Guest Range:', eventData.guest_range);
     console.log('Clients:', eventData.client_name, '&', eventData.partner_name);
     console.log('Event Date:', eventData.event_date);
     console.log('Formatted Date:', eventData.formatted_event_date);
     console.log('Event Type:', eventData.event_type);
     console.log('Wedding Type:', eventData.wedding_type);
+    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+
+    setShowReviewModal(true);
   };
 
   const handleConfirmAndContinue = async () => {
     try {
-      // Save to backend
-      await saveEventToBackend();
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+      console.log('✅ CONFIRMING AND NAVIGATING');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
       
-      // Close modal and navigate to Home
+      // Check data one more time before navigation
+      const userId = await SecureStore.getItemAsync("userId");
+      console.log('👤 UserId:', userId);
+      
+      console.log('📝 Memory keys:', Object.keys(eventData));
+      console.log('📝 Client:', eventData.client_name);
+      
+      if (userId) {
+        const stored = await AsyncStorage.getItem(`eventData_${userId}`);
+        console.log('💾 Storage exists:', !!stored);
+        
+        if (stored) {
+          const parsed = JSON.parse(stored);
+          console.log('💾 Stored keys:', Object.keys(parsed));
+          console.log('💾 Stored client:', parsed.client_name);
+        } else {
+          console.error('❌ NO DATA IN STORAGE BEFORE NAVIGATION!');
+          Alert.alert('Warning', 'Data not saved properly. Please try again.');
+          return;
+        }
+      }
+      
+      // Validate required fields
+      if (!eventData.client_name || !eventData.event_date) {
+        Alert.alert('Error', 'Missing required information');
+        return;
+      }
+
+      await debugStorageKeys();
+      await saveEventToBackend();
+
+      console.log('🚀 Navigating to Home...');
+      console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+      
       setShowReviewModal(false);
       navigation.navigate("Home");
+      
     } catch (error) {
-      console.error('Error saving event:', error);
-      Alert.alert('Error', 'Failed to save event. Please try again.');
+      console.error('❌ Error:', error);
+      Alert.alert('Error', 'Something went wrong. Please try again.');
     }
   };
-
-  useFocusEffect(
-    React.useCallback(() => {
-      // Set StatusBar when CompanyPolicy screen comes into focus
-      StatusBar.setBackgroundColor(colors.button);
-      StatusBar.setBarStyle('light-content');
-
-      // Reset StatusBar when CompanyPolicy screen goes out of focus
-      return () => {
-        StatusBar.setBackgroundColor('transparent');
-        StatusBar.setBarStyle('dark-content');
-      };
-    }, [])
-  );
 
   const toggleSection = (index: number) => {
     setActiveIndex(activeIndex === index ? null : index);

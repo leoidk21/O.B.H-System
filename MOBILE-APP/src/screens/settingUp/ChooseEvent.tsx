@@ -11,15 +11,17 @@ import colors from "../config/colors";
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from "react-native-responsive-screen";
 
 const ChooseEvent = () => {
-  const { updateEvent } = useEvent();
   const navigation: NavigationProp<ParamListBase> = useNavigation();
   const [modalVisible, setModalVisible] = React.useState(false);
 
-  const handleOptionPress = (selectedWeddingType: string) => {
-    updateEvent('event_type', 'Wedding');
-    updateEvent('wedding_type', selectedWeddingType);
+  const { updateEvent, debugStorageKeys } = useEvent();
+  const handleOptionPress = async (selectedWeddingType: string) => {
+    await updateEvent('event_type', 'Wedding');
+    await updateEvent('wedding_type', selectedWeddingType);
+    await debugStorageKeys();
     
     setModalVisible(false);
+    
     setTimeout(() => navigation.navigate('EventPrice'), 100);
   };
 
