@@ -35,15 +35,11 @@
             name="search" 
             id="search"
             placeholder="search for clients"
+            oninput="clientsController.searchClients(this.value)"
           >
             <button type="submit" class="searchButton">
               <i class="fa fa-search"></i>
             </button>
-        </div>
-
-
-        <div class="top-bar">
-          <button class="client-dropdown">Today ▼</button>
         </div>
       </div>  
 

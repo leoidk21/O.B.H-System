@@ -36,9 +36,16 @@ if (window.__LandingPageModuleInstance) {
                 }
             }
 
+            const landingContent = document.querySelector('.landing-content');
+            if (landingContent) {
+                landingContent.style.opacity = '0';
+                landingContent.classList.remove('ready');
+            }
+
             // If already initialized, just refresh the UI
             if (isInitialized) {
                 refreshUI();
+                showContent(); 
                 return;
             }
 
@@ -53,6 +60,16 @@ if (window.__LandingPageModuleInstance) {
             loadEvents();
             loadDashboardStats();
             isInitialized = true;
+        }
+
+        function showContent() {
+            const landingContent = document.querySelector('.landing-content'); // Use your actual class name
+            if (landingContent) {
+                // Small delay to ensure DOM is fully updated
+                setTimeout(() => {
+                    landingContent.classList.add('ready');
+                }, 50);
+            }
         }
 
         function normalizeDate(d) {
@@ -103,6 +120,7 @@ if (window.__LandingPageModuleInstance) {
 
             if (hasCachedData) {
                 refreshUI();
+                showContent(); 
             }
 
             return hasCachedData;
@@ -152,6 +170,7 @@ if (window.__LandingPageModuleInstance) {
             // Don't refetch if we already have events and not forcing refresh
             if (allEvents.length > 0 && !forceRefresh) {
                 console.log("Using cached events, skipping API call");
+                showContent();
                 return;
             }
 
@@ -195,10 +214,13 @@ if (window.__LandingPageModuleInstance) {
                 refreshUI();
                 await loadDashboardStats();
 
+                showContent();
+
                 console.log(`✅ Loaded ${allEvents.length} events from API`);
             } catch (error) {
                 console.error("Error loading events:", error);
                 showNotification("Failed to load events: " + error.message, "error");
+                showContent();
             }
         }
 
@@ -495,21 +517,10 @@ if (window.__LandingPageModuleInstance) {
                 <span>${formatDate(event.event_date)}</span>
             </div>
             <div class="detail-row">
-                <strong>Guest Count:</strong>
-                <span>${event.guest_count || 0}</span>
+                <strong>Guest Range:</strong>
+                <span>${event.guest_count || 0} Pax</span>
             </div>
-            <div class="detail-row">
-                <strong>Venue:</strong>
-                <span>${escapeHtml(event.venue || "N/A")}</span>
-            </div>
-            <div class="detail-row">
-                <strong>Budget:</strong>
-                <span>₱${formatNumber(event.budget || 0)}</span>
-            </div>
-            <div class="detail-row">
-                <strong>Status:</strong>
-                <span class="status status-${event.status.completed ? "completed" : event.status.toLowerCase()}">${event.status}</span>
-            </div>
+            
             <div class="detail-row">
                 <strong>Submitted By:</strong>
                 <span>${escapeHtml(event.user_name || "Unknown")} (${escapeHtml(event.user_email || "")})</span>
@@ -517,15 +528,26 @@ if (window.__LandingPageModuleInstance) {
             ${
                 event.remarks
                     ? `
-                <div class="detail-row">
+
+                <div class="detail-row last-row">
                     <strong>Remarks:</strong>
                     <span>${escapeHtml(event.remarks)}</span>
+                    <span class="status status-${event.status.completed ? "completed" : event.status.toLowerCase()}">${event.status}</span>
                 </div>
             `
                     : ""
             }
+            
         </div>
     `;
+            // <div class="detail-row status-row">
+            //     <strong>Status:</strong>
+            //     <span class="status status-${event.status.completed ? "completed" : event.status.toLowerCase()}">${event.status}</span>
+            // </div>
+            // <div class="detail-row">
+            //     <strong>Budget:</strong>
+            //     <span>₱${formatNumber(event.budget || 0)}</span>
+            // </div>
 
             // Show/hide approve/reject buttons based on status
             const approveBtn = modal.querySelector(".approve");
@@ -809,6 +831,14 @@ if (window.__LandingPageModuleInstance) {
                 const currentPage = document.body.getAttribute('data-page');
                 if (currentPage === 'LandingPage' && window.LandingPageModule) {
                     console.log('🎯 Landing Page detected - refreshing events');
+                    
+                    // ADD THIS: Hide content during refresh
+                    const landingContent = document.querySelector('.landing-content');
+                    if (landingContent) {
+                        landingContent.style.opacity = '0';
+                        landingContent.classList.remove('ready');
+                    }
+                    
                     setTimeout(() => {
                         window.LandingPageModule.loadEvents(true);
                         window.LandingPageModule.loadDashboardStats(true);
@@ -825,6 +855,14 @@ if (window.__LandingPageModuleInstance) {
 
     const isLandingPage = document.body.getAttribute("data-page") === "LandingPage";
     if (isLandingPage && window.LandingPageModule) {
+        
+        // ADD THIS: Hide content initially
+        const landingContent = document.querySelector('.landing-content');
+        if (landingContent) {
+            landingContent.style.opacity = '0';
+            landingContent.classList.remove('ready');
+        }
+        
         if (document.readyState === "loading") {
             document.addEventListener("DOMContentLoaded", () => {
                 window.LandingPageModule.init();

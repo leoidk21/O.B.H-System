@@ -1,20 +1,67 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context'
 import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, Text, View, TouchableOpacity, ScrollView, TextInput, Modal, Alert, Image, ImageSourcePropType } from "react-native";
 import { widthPercentageToDP as wp, heightPercentageToDP as hp} from "react-native-responsive-screen";
 import colors from "../config/colors";
 import Icon from 'react-native-vector-icons/MaterialIcons';
-import { launchImageLibrary, Asset, MediaType, ImageLibraryOptions } from 'react-native-image-picker';
+import { launchImageLibrary, MediaType, Asset } from 'react-native-image-picker';
 
 import NavigationSlider from './ReusableComponents/NavigationSlider';
 import MenuBar from "./ReusableComponents/MenuBar";
 
-const Payment  = () => {
+import * as SecureStore from 'expo-secure-store';
+import { useEvent } from '../../context/EventContext';
 
+const API_BASE = "https://ela-untraceable-foresakenly.ngrok-free.dev/api";
+
+interface PaymentReminder {
+  id: string;
+  gcash_name: string;
+  gcash_number: string;
+  due_date: string;
+  notes: string;
+  client_name: string;
+  event_type: string;
+  sent_at: string;
+}
+
+const Payment = () => {
   const [image, setImage] = useState<Asset | null>(null);
-  const message = "Proof of payment";
+  const [message, setMessage] = useState("Proof of payment");
   const [uploading, setUploading] = useState(false);
+  const [reminder, setReminder] = useState<PaymentReminder | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const { eventData } = useEvent();
+
+  // Fetch payment reminders
+  const fetchReminders = async () => {
+    try {
+      const token = await SecureStore.getItemAsync("userToken");
+      const response = await fetch(`${API_BASE}/event-plans/payment-reminders`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      });
+
+      if (response.ok) {
+        const result = await response.json();
+        if (result.reminders && result.reminders.length > 0) {
+          setReminder(result.reminders[0]); // Show most recent reminder
+        }
+      }
+    } catch (error) {
+      console.error('❌ Fetch reminders error:', error);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchReminders();
+  }, []);
 
   const selectImage = () => {
     const options = {
@@ -36,27 +83,60 @@ const Payment  = () => {
     });
   };
 
-  const handleUpload = () => {
+  const handleUpload = async () => {
     if (!image) {
       Alert.alert('Error', 'Please select an image first');
       return;
     }
 
     setUploading(true);
-    // Simulate upload process
-    setTimeout(() => {
-      setUploading(false);
+    try {
+      // Your existing upload logic here
+      // After successful upload, you might want to mark reminder as paid
       Alert.alert('Success', 'Proof of payment uploaded successfully!');
-    }, 2000);
+    } catch (error) {
+      Alert.alert('Error', 'Upload failed');
+    } finally {
+      setUploading(false);
+    }
   };
 
   const removeImage = () => {
     setImage(null);
   };
 
-  const imageSource: ImageSourcePropType | null = image 
-    ? { uri: image.uri } 
-    : null;
+  const formatDate = (dateString: string) => {
+    return new Date(dateString).toLocaleDateString('en-US', {
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric'
+    });
+  };
+
+  if (loading) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+          <Text>Loading...</Text>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    );
+  }
+
+  if (!reminder) {
+    return (
+      <SafeAreaProvider>
+        <SafeAreaView style={{ flex: 1 }}>
+          <LinearGradient colors={["#FFFFFF", "#f2e8e2ff"]} style={{ flex: 1 }}>
+            <View style={styles.paymentContainer}>
+              <Text style={styles.paymentHeaderTitle}>No Payment Reminders</Text>
+              <Text style={styles.paymentSubText}>You don't have any pending payments at the moment.</Text>
+            </View>
+          </LinearGradient>
+        </SafeAreaView>
+      </SafeAreaProvider>
+    );
+  }
 
   return (
     <SafeAreaProvider>
@@ -64,97 +144,100 @@ const Payment  = () => {
         <LinearGradient colors={["#FFFFFF", "#f2e8e2ff"]} style={{ flex: 1 }}>
           {/* HEADER */}
           <View>
-              <NavigationSlider headerTitle="Payment" />
+            <NavigationSlider headerTitle="Payment" />
           </View>
-          {/* HEADER */}
 
-          {/* PAYMENT */}
-          <ScrollView
-                contentContainerStyle={{ 
-                    flexGrow: 1,
-                    paddingBottom: hp("8%") 
-                }}
-                showsVerticalScrollIndicator={false}
-            >
+          {/* PAYMENT CONTENT */}
+          <ScrollView contentContainerStyle={{ flexGrow: 1, paddingBottom: hp("8%") }}>
             <View style={styles.paymentContainer}>
-                <View style={styles.paymentHeader}>
-                    <Text style={styles.paymentHeaderTitle}>Payment Pending</Text>
-                    <Text style={styles.paymentSubTitle}>Request by Admin</Text>
-                    <Text style={styles.paymentSubText}>Pay ₱ 10,000 for Venue Deposit</Text>
+              <View style={styles.paymentHeader}>
+                <Text style={styles.paymentHeaderTitle}>Payment Pending</Text>
+                <Text style={styles.paymentSubTitle}>Request by Admin</Text>
+                <Text style={styles.paymentSubText}>
+                  Coordinator's Fee for {reminder.event_type}
+                </Text>
+              </View>
+              
+              <View style={styles.divider}></View>
+
+              <View>
+                <View style={styles.paymentMethod}>
+                  <Text style={styles.paymentHeaderTitle}>Payment Method:</Text>
+                  <Text style={styles.gcashText}>GCash</Text>
                 </View>
-                
-                <View style={styles.divider}></View>
-
-                <View>
-                    <View style={styles.paymentMethod}>
-                        <Text style={styles.paymentHeaderTitle}>Payment Method:</Text>
-                        <Text style={styles.gcashText}>GCash</Text>
-                    </View>
-                    <View style={styles.paymentMethod}>
-                        <Text style={styles.paymentHeaderTitle}>Due Date:</Text>
-                        <Text style={styles.deadlineText}>May 15, 2025</Text>
-                    </View>
+                <View style={styles.paymentMethod}>
+                  <Text style={styles.paymentHeaderTitle}>Due Date:</Text>
+                  <Text style={styles.deadlineText}>{formatDate(reminder.due_date)}</Text>
                 </View>
+              </View>
 
-                <View style={styles.divider}></View>
+              <View style={styles.divider}></View>
 
-                <View>
-                    <Text style={styles.paymentHeaderTitle}>GCash account to send to:</Text>
-                    <Text style={styles.paymentHeaderTitle}>0917-XXX-XXXX</Text>
-                    <TouchableOpacity
-                        style={styles.gcashBtn}
-                        onPress={() => {}}
-                    >
-                        <Text style={styles.gcashBtnText}>GCash</Text>
-                    </TouchableOpacity>
-                </View>
+              <View>
+                <Text style={styles.paymentHeaderTitle}>GCash account to send to:</Text>
+                <Text style={styles.paymentSubText}>{reminder.gcash_name}</Text>
+                <Text style={styles.paymentHeaderTitle}>{reminder.gcash_number}</Text>
+                <TouchableOpacity style={styles.gcashBtn} onPress={() => {}}>
+                  <Text style={styles.gcashBtnText}>Open GCash</Text>
+                </TouchableOpacity>
+              </View>
 
-                <View style={styles.divider}></View>
+              <View style={styles.divider}></View>
 
-                <View>
-                    <Text style={styles.pendingText}>The system has flagged your payment as pending.</Text>
-                </View>
+              <View>
+                <Text style={styles.pendingText}>{reminder.notes}</Text>
+              </View>
             </View>
 
+            {/* UPLOAD PROOF SECTION */}
             <View style={[styles.paymentContainer, styles.uploadContainer]}>
-                <View>
-                    <Text style={styles.paymentHeaderTitle}>Upload your proof of payment here</Text>
-                </View>
-                
-                <View style={styles.divider}></View>
-                
-                <View>
-                    <Text style={styles.paymentSubText}>Message</Text>    
-                    <TextInput
-                        multiline
-                        numberOfLines={4}
-                        textAlignVertical="top"
-                        value={message}
-                        style={styles.messageInput}
-                    />
-                </View>
+              <View>
+                <Text style={styles.paymentHeaderTitle}>Upload your proof of payment here</Text>
+              </View>
+              
+              <View style={styles.divider}></View>
+              
+              <View>
+                <Text style={styles.paymentSubText}>Message</Text>    
+                <TextInput
+                  multiline
+                  numberOfLines={4}
+                  textAlignVertical="top"
+                  value={message}
+                  onChangeText={setMessage}
+                  style={styles.messageInput}
+                />
+              </View>
 
-                <View style={styles.uploadImageContainer}>
-                    {image ? (
-                    <View style={styles.imagePreviewContainer}>
-                        <Image 
-                        source={{ uri: image.uri }} 
-                        style={styles.imagePreview}
-                        resizeMode="contain"
-                        />
-                        <TouchableOpacity style={styles.removeButton} onPress={removeImage}>
-                        <Icon name="close" size={20} color="#fff" />
-                        </TouchableOpacity>
-                    </View>
-                    ) : (
-                    <TouchableOpacity style={styles.uploadButton} onPress={selectImage}>
-                        <Icon name="cloud-upload" size={32} color="#007AFF" />
-                        <Text style={styles.uploadText}>Tap to upload image</Text>
+              <View style={styles.uploadImageContainer}>
+                {image ? (
+                  <View style={styles.imagePreviewContainer}>
+                    <Image 
+                      source={{ uri: image.uri }} 
+                      style={styles.imagePreview}
+                      resizeMode="contain"
+                    />
+                    <TouchableOpacity style={styles.removeButton} onPress={removeImage}>
+                      <Text style={styles.removeButtonText}>×</Text>
                     </TouchableOpacity>
-                    )}
-                </View>
+                  </View>
+                ) : (
+                  <TouchableOpacity style={styles.uploadButton} onPress={selectImage}>
+                    <Text style={styles.uploadText}>📷 Tap to upload proof</Text>
+                  </TouchableOpacity>
+                )}
+              </View>
+
+              <TouchableOpacity 
+                style={[styles.uploadButton, uploading && styles.uploadButtonDisabled]} 
+                onPress={handleUpload}
+                disabled={uploading}
+              >
+                <Text style={styles.uploadButtonText}>
+                  {uploading ? 'Uploading...' : 'Submit Proof'}
+                </Text>
+              </TouchableOpacity>
             </View>
-          {/* PAYMENT */}
           </ScrollView>
         </LinearGradient>
         <MenuBar activeScreen={"Payment"} />
@@ -306,6 +389,10 @@ const styles = StyleSheet.create({
         alignItems: 'center',
         justifyContent: 'center',
     },
+
+    removeButtonText: {},
+    uploadButtonText: {},
+    uploadButtonDisabled: {},
 });
 
 export default Payment;

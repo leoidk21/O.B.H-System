@@ -1,5 +1,11 @@
 .guest-content {
     margin: 2rem;
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out
+}
+
+.guest-content.ready {
+    opacity: 1;
 }
 
 .cards {
@@ -48,33 +54,42 @@
 }
 
 .dropdown-button {
-    background: #2c5530;
-    color: white;
+    color: #fff;
     border: none;
-    padding: 10px 15px;
-    border-radius: 5px;
+    outline: none;
     cursor: pointer;
-    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 6px;
+    transition: background 0.2s ease, transform 0.1s ease;
+    background: linear-gradient(135deg, #007bff, #0056d2);
+}
+
+.dropdown-button:hover {
+    transform: translateY(-1px);
+    background: linear-gradient(135deg, #0069d9, #004bbf);
 }
 
 .dropdown-menu {
+    left: -80px;
     display: none;
+    z-index: 1000;
+    overflow-y: auto;
+    max-height: 200px;
+    border-radius: 4px;
+    position: absolute;
     position: absolute;
     background: white;
+    top: calc(100% + 4px);
+    width: calc(100% + 80px);
     border: 1px solid #ddd;
-    border-radius: 4px;
-    max-height: 200px;
-    overflow-y: auto;
-    z-index: 1000;
-    width: 250px;
     box-shadow: 0 2px 8px rgba(0,0,0,0.1);
 }
 
 .dropdown-item {
-    padding: 10px 15px;
     cursor: pointer;
-    border-bottom: 1px solid #eee;
+    padding: 10px 15px;
     transition: background 0.2s;
+    border-bottom: 1px solid #eee;
 }
 
 .dropdown-item:hover {

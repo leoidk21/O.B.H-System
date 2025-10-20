@@ -4,11 +4,13 @@ class BudgetController {
     constructor() {
         this.events = [];
         this.currentClientFilter = 'all';
+        this.currentReminderEvent = null;
         this.init();
     }
 
     async init() {
         if (!checkAuth()) return;
+        
         await this.loadExpensesData();
         this.setupEventListeners();
     }
@@ -22,13 +24,23 @@ class BudgetController {
             this.populateClientFilter();
             this.displayBudgetOverview();
             this.displayEventsWithExpenses();
-            // this.displayExpensesBreakdown();
             this.displayCoordinatorsFee();
             
-            this.showContent();
+            this.showContent(); // Call this AFTER everything is rendered
         } catch (error) {
             console.error("Failed to load expenses data:", error);
             showNotification("Failed to load expenses information", "error");
+            this.showContent(); // Still show content even on error
+        }
+    }
+
+    showContent() {
+        const budgetContent = document.querySelector('.budget-content');
+        if (budgetContent) {
+            // Small delay to ensure DOM is fully updated
+            setTimeout(() => {
+                budgetContent.classList.add('ready');
+            }, 50);
         }
     }
 
@@ -37,14 +49,21 @@ class BudgetController {
         if (!clientDropdown) return;
 
         const uniqueClients = [...new Set(this.events.map(event => event.client_name))];
-        
+
         clientDropdown.innerHTML = `
-            <select class="client-filter-select" onchange="budgetController.filterByClient(this.value)">
-                <option value="all">All Clients</option>
-                ${uniqueClients.map(client => 
-                    `<option value="${client}">${client}</option>`
-                ).join('')}
-            </select>
+            <div class="client-filter-select">
+                <div class="dropdown-selected" onclick="toggleBudgetDropdown()">All Clients ▼</div>
+                <div class="budget-dropdown-selected-menu" id="budgetDropdownMenu">
+                    <div class="dropdown-selected-item" onclick="budgetController.filterByClient('all')">
+                        All Clients
+                    </div>
+                    ${uniqueClients.map(client => `
+                        <div class="dropdown-selected-item" onclick="budgetController.filterByClient('${client}')">
+                            ${client}
+                        </div>
+                    `).join('')}
+                </div>
+            </div>
         `;
     }
 
@@ -53,6 +72,15 @@ class BudgetController {
         this.displayBudgetOverview();
         this.displayEventsWithExpenses();
         this.displayCoordinatorsFee();
+
+        const selected = document.querySelector('.dropdown-selected');
+        if (selected) {
+            selected.textContent = (clientName === 'all' ? 'All Clients' : clientName) + ' ▼';
+        }
+
+        // Hide the dropdown after selecting
+        const menu = document.getElementById('budgetDropdownMenu');
+        if (menu) menu.style.display = 'none';
     }
 
     // FILTERED BY CLIENT'S NAME
@@ -128,7 +156,7 @@ class BudgetController {
             if (uniqueClients.length === 1) {
                 budgetHeader.textContent = `${uniqueClients[0]} - Budget`;
             } else {
-                budgetHeader.textContent = `Multiple Clients - Budget Overview`;
+                budgetHeader.textContent = `All Clients - Budget Overview`;
             }
         }
     }
@@ -141,6 +169,87 @@ class BudgetController {
         }, 0);
     }
 
+    sendReminder(eventId, clientName) {
+        try {
+            console.log("📧 Sending reminder for:", clientName);
+            
+            const form = document.getElementById("sendReminderForm");
+            const successMsg = document.getElementById("sendReminderSuccess");
+            
+            if (!form || !successMsg) {
+                console.error("❌ Form elements not found!");
+                return;
+            }
+
+            // Get form data
+            const gcashName = form.querySelector('input[placeholder*="Leo Chavez"]').value;
+            const gcashNumber = form.querySelector('input[placeholder*="09123456789"]').value;
+            const dueDate = form.querySelector('input[type="date"]').value;
+            const notes = form.querySelector('.reminder-notes').value;
+
+            console.log("📝 Form data:", { gcashName, gcashNumber, dueDate, notes });
+
+            if (!gcashName || !gcashNumber || !dueDate) {
+                // showNotification("Please fill all required fields", "error");
+                console.log("❌ Please fill all required fields");
+                return;
+            }
+
+            console.log("🌐 Making fetch request...");
+
+            const token = localStorage.getItem('token');
+            console.log("🔑 Token exists:", !!token);
+
+            fetch('https://ela-untraceable-foresakenly.ngrok-free.dev/api/event-plans/send-reminder', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${token}`
+                },
+                body: JSON.stringify({
+                    eventId,
+                    clientName,
+                    gcashName,
+                    gcashNumber,
+                    dueDate,
+                    notes
+                })
+            })
+            .then(response => {
+                console.log("📡 Response received");
+                return response.json();
+            })
+            .then(result => {
+                console.log("✅ Server response:", result);
+                if (result.success) {
+                    console.log("🎉 Success! Showing success message");
+                    
+                    // Show success message
+                    form.style.display = "none";
+                    successMsg.style.display = "block";
+                    console.log("✅ Reminder sent successfully!");
+                    
+                    // Close modal after delay
+                    setTimeout(() => {
+                        const modal = document.getElementById("send-reminder-modal");
+                        if (modal) modal.style.display = "none";
+                        form.style.display = "block";
+                        successMsg.style.display = "none";
+                    }, 3000);
+                } else {
+                    throw new Error(result.error);
+                }
+            })
+            .catch(error => {
+                console.error("❌ Fetch error:", error);
+                console.log("❌ Failed to send reminder");
+            });
+
+        } catch (error) {
+            console.error("❌ sendReminder function error:", error);
+        }
+    } 
+
     displayCoordinatorsFee() {
         const coordinatorsTbody = document.getElementById('coordinators-tbody');
         if (!coordinatorsTbody) return;
@@ -152,7 +261,6 @@ class BudgetController {
             return;
         }
 
-        // Calculate coordinator fee for each event (20% of total expenses)
         coordinatorsTbody.innerHTML = filteredEvents.map(event => {
             let totalExpenses = 0;
             if (event.expenses && event.expenses.length > 0) {
@@ -166,32 +274,58 @@ class BudgetController {
                 <tr>
                     <td>
                         <div class="event-info">
-                            <strong>${event.event_type}</strong>
+                            <strong>${event.client_name}</strong>
+                            <div class="event-details">${event.event_type}</div>
                         </div>
                     </td>
-                    <td>${event.package}</td>
+                    <td>${event.package || 'N/A'}</td>
                     <td>${this.formatDate(event.event_date)}</td>
                     <td><span class="status status-pending">Pending</span></td>
-                    <td><span class="status send-reminder">Send Reminder</span></td>
+                    <td>
+                        <button class="send-reminder-btn" 
+                                data-event-id="${event.id}" 
+                                data-client-name="${event.client_name}">
+                            Send Reminder
+                        </button>
+                    </td>
                 </tr>
             `;
         }).join('');
     }
 
     setupEventListeners() {
-        // Handle category viewing
         document.addEventListener('click', (e) => {
-            if (e.target.classList.contains('view-categories-btn')) {
-                const eventId = e.target.dataset.eventId;
-                this.showCategoriesModal(eventId);
-            }
-        });
+            console.log("🖱️ Clicked:", e.target.className, "ID:", e.target.id);
 
-        // Handle receipt viewing (existing)
-        document.addEventListener('click', (e) => {
-            if (e.target.classList.contains('view-receipt')) {
-                const expenseId = e.target.dataset.expenseId;
-                this.viewReceipt(expenseId);
+            // Open modal button (table buttons)
+            if (e.target.classList.contains('send-reminder-btn') && !e.target.id) {
+                const eventId = e.target.dataset.eventId;
+                const clientName = e.target.dataset.clientName;
+                
+                console.log("📝 Opening modal for:", clientName);
+                
+                const modal = document.getElementById("send-reminder-modal");
+                const modalTitle = modal.querySelector('h3');
+                if (modalTitle) {
+                    modalTitle.textContent = `Send Reminder - ${clientName}`;
+                }
+                
+                modal.style.display = "flex";
+                budgetController.currentReminderEvent = { eventId, clientName };
+            }
+
+            // Send reminder form submission (modal button ONLY)
+            if (e.target.id === "submitReminderBtn") {
+                e.preventDefault();
+                console.log("📤 Submit button clicked");
+                if (budgetController.currentReminderEvent) {
+                    budgetController.sendReminder(
+                        budgetController.currentReminderEvent.eventId, 
+                        budgetController.currentReminderEvent.clientName
+                    );
+                } else {
+                    console.log("❌ No reminder event data");
+                }
             }
         });
     }
@@ -212,36 +346,35 @@ class BudgetController {
             categoriesBody.innerHTML = event.expenses.map(expense => {
                 const amount = this.formatCurrency(expense.amount);
                 const statusClass = `status-${expense.status?.toLowerCase() || 'pending'}`;
-                const statusText = expense.status ? 
-                    expense.status.charAt(0).toUpperCase() + expense.status.slice(1) : 
-                    'Pending';
-                
+                const statusText = expense.status
+                ? expense.status.charAt(0).toUpperCase() + expense.status.slice(1)
+                : 'Pending';
+
+                let proofUrl = null;
+                if (expense.proofUri) {
+                    proofUrl = expense.proofUri;
+                }
+
                 return `
-                    <div class="category-item">
-                        <div class="category-info">
-                            <strong>${expense.category || 'Uncategorized'}</strong>
-                            <span class="category-amount">${amount}</span>
-                        </div>
-                        <div class="category-details">
-                            <span class="status ${statusClass}">${statusText}</span>
-                            ${expense.proofUri ? 
-                                `<button class="view-receipt-small" data-expense-id="${expense.id}">
-                                    View Receipt
-                                </button>` : 
-                                '<span class="no-receipt">No Receipt</span>'
-                            }
-                        </div>
+                <div class="category-item">
+                    <div class="category-info">
+                    <strong class="category-name">Category: ${expense.category || 'Uncategorized'}</strong>
+                    <span class="category-amount">${amount}</span>
                     </div>
+                    <div class="category-details">
+                    <span class="${statusClass}">${statusText}</span>
+                    ${proofUrl
+                        ? `<button class="view-receipt" data-receipt-url="${proofUrl}">
+                            View Receipt
+                        </button>`
+                        : '<span class="no-receipt">No Receipt</span>'
+                    }
+                    </div>
+                </div>
                 `;
             }).join('');
         }
-
-        // Update modal title
-        const modalTitle = document.querySelector("#categories-modal .modal-title");
-        if (modalTitle) {
-            modalTitle.textContent = `${event.client_name} - Expense Categories`;
-        }
-
+        
         modal.style.display = "flex";
     }
 
@@ -308,24 +441,16 @@ const budgetController = new BudgetController();
 
 // ====== MODAL HANDLERS ====== //
 document.addEventListener("click", (e) => {
-    // View Receipt Modal
-    if (e.target.classList.contains("view-receipt")) {
-        const modal = document.getElementById("payment-modal");
+    // === Close Categories Modal ===
+    if (e.target.classList.contains("close-categories-modal")) {
+        const modal = document.getElementById("categories-modal");
         if (modal) {
-            modal.style.display = "flex";
-            console.log("Receipt modal opened");
+        modal.style.display = "none";
+        console.log("Categories modal closed");
         }
     }
 
-    if (e.target.classList.contains("close-modal")) {
-        const modal = document.getElementById("payment-modal");
-        if (modal) {
-            modal.style.display = "none";
-            console.log("Modal closed");
-        }
-    }
-
-    // Send Reminder Modal
+    // ... Send Reminder Modal
     if (e.target.classList.contains("send-reminder")) {
         const modal = document.getElementById("send-reminder-modal");
         if (modal) {
@@ -334,11 +459,68 @@ document.addEventListener("click", (e) => {
         }
     }
 
-    if (e.target.classList.contains("close-send-reminder")) {
+    // ... Close Send Reminder Modal
+    if (e.target.classList.contains("close-reminder")) {
         const modal = document.getElementById("send-reminder-modal");
         if (modal) {
             modal.style.display = "none";
             console.log("Reminder modal closed");
         }
+    }
+});
+
+function initBudgetPage() {
+    console.log("Initializing Budget Page...");
+    
+    if (window.budgetController) {
+        window.budgetController = null;
+    }
+    
+    window.budgetController = new BudgetController();
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initBudgetPage);
+} else {
+    initBudgetPage();
+}
+
+function toggleBudgetDropdown() {
+    const menu = document.getElementById('budgetDropdownMenu');
+    if (!menu) return;
+    menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+}
+
+document.addEventListener('click', (e) => {
+    const menu = document.getElementById('budgetDropdownMenu');
+    if (menu && !e.target.closest('.client-filter-select')) {
+        menu.style.display = 'none';
+    }
+});
+
+document.addEventListener("click", (e) => {
+    if (e.target.classList.contains("view-receipt")) {
+        const receiptUrl = e.target.dataset.receiptUrl;
+        console.log("🖼 Viewing receipt:", receiptUrl);
+
+        const modal = document.getElementById("payment-modal");
+        const modalImg = document.getElementById("payment-modal-img");
+
+        if (modal && modalImg) {
+            modalImg.src = receiptUrl;
+            modal.style.display = "flex";
+        }
+    }
+    
+    // Close Categories Modal
+    if (e.target.classList.contains("close-categories-modal")) {
+        const modal = document.getElementById("categories-modal");
+        if (modal) modal.style.display = "none";
+    }
+    
+    // Close Payment Modal  
+    if (e.target.classList.contains("close-payment-modal")) {
+        const modal = document.getElementById("payment-modal");
+        if (modal) modal.style.display = "none";
     }
 });

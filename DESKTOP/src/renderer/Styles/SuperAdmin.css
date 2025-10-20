@@ -200,8 +200,8 @@ p, h1, h2, h3, h4, h5, h6 {
 
 .logs-table {
     width: 100%;
-    border-collapse: collapse;
     margin-top: 10px;
+    border-collapse: collapse;
 }
 
 .logs-table th, .logs-table td {

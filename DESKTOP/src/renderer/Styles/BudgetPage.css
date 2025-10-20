@@ -1,5 +1,11 @@
 .budget-content {
     margin: 2rem;
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+}
+
+.budget-content.ready {
+    opacity: 1;
 }
 
 .expenses-title {
@@ -11,17 +17,9 @@
     margin-bottom: 1rem;
 }
 
-.status {
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
-    padding: 6px 12px;
-    border-radius: 6px;
-    display: inline-block;
-}
-
 .send-reminder {
     color: #FFF;
+    cursor: pointer;
     background: linear-gradient(135deg, #007bff, #0056d2);
 }
 
@@ -102,7 +100,6 @@
     color: #333;
     font-size: 30px;
     cursor: pointer;
-    font-weight: bold;
 }
 
 .payment-modal-body {
@@ -180,27 +177,47 @@
 }
 
 .categories-modal-content {
-    background: white;
-    padding: 20px;
-    border-radius: 8px;
     width: 90%;
     max-width: 500px;
     max-height: 80vh;
     overflow-y: auto;
+    border-radius: 8px;
+    padding: 10px 20px;
+    background: white;
+}
+
+.categories-modal-header {
+    display: flex;
+    margin-bottom: 7px;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.modal-title {
+    margin: 0;
+    color: #333;
+    font-size: 1.2rem;
+    font-weight: bold;
+    font-family: 'Poppins', sans-serif;
 }
 
 .category-item {
-    border: 1px solid #ddd;
     padding: 15px;
     margin-bottom: 10px;
-    border-radius: 6px;
+    border: 1px solid #ddd;
+}
+
+.category-name {
+    color: #333;
+    font-size: 1rem;
+    font-family: 'Poppins', sans-serif;
 }
 
 .category-info {
     display: flex;
-    justify-content: space-between;
-    align-items: center;
     margin-bottom: 8px;
+    align-items: center;
+    justify-content: space-between;
 }
 
 .category-amount {
@@ -210,17 +227,17 @@
 
 .category-details {
     display: flex;
-    justify-content: space-between;
     align-items: center;
+    justify-content: space-between;
 }
 
 .view-categories-btn {
-    background: #2c5530;
-    color: white;
     border: none;
+    color: white;
+    cursor: pointer;
     padding: 8px 16px;
     border-radius: 4px;
-    cursor: pointer;
+    background: #2c5530;
 }
 
 .view-categories-btn:hover {
@@ -234,4 +251,179 @@
     border-radius: 6px;
     background-color: #d4edda;
     font-family:'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+}
+
+.reminder-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 10px;
+    justify-content: space-between;
+    border-bottom: 1px solid #e5e5e5;
+}
+
+.reminder-header h3 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+
+.close-reminder,
+.close-categories-modal {
+    color: #777;
+    cursor: pointer;
+    font-size: 25px;
+    transition: color 0.2s;
+}
+
+.close-reminder:hover,
+.close-categories-modal:hover {
+    color: #000;
+}
+
+.send-reminder-form {
+    gap: 5px;
+    display: flex;
+    flex-direction: column;
+}
+
+.send-reminder-form label {
+    font-size: 14px;
+    margin-top: 5px;
+    font-weight: 500;
+}
+
+.send-reminder-form input,
+.send-reminder-form textarea {
+    border: 1px solid #ccc;
+    border-radius: 5px;
+    padding: 8px;
+    font-size: 14px;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.send-reminder-form input:focus,
+.send-reminder-form textarea:focus {
+    border-color: #4caf50;
+    outline: none;
+}
+
+.reminder-notes {
+    resize: vertical;
+    min-height: 80px;
+    line-height: 1.4;
+    white-space: pre-line;
+}
+
+.send-reminder-modal-footer {
+    margin-top: 15px;
+    text-align: center;
+}
+
+.send-reminder-btn {
+    width: 100%;
+    border: none;
+    color: white;
+    font-size: 15px;
+    cursor: pointer;
+    padding: 7px 18px;
+    border-radius: 6px;
+    background: #4caf50;
+    transition: background 0.2s ease;
+}
+
+.send-reminder-btn:hover {
+    background: #43a047;
+}
+
+.send-reminder-modal-body {
+    text-align: center;
+    margin-top: 15px;
+}
+
+.send-reminder-modal-body img {
+    width: 60px;
+    height: 60px;
+    align-items: center;
+    margin: 0 auto;
+}
+
+.send-reminder-modal-body h3 {
+    color: #000;
+    margin: 10px 0 5px;
+}
+
+.send-reminder-modal-body p {
+    color: #333;
+    margin: 0;
+}
+
+.view-receipt-small {
+    border: none;
+    color: white;
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 15px;
+    border-radius: 6px;
+    transition: background 0.2s;
+    background: linear-gradient(135deg, #007bff, #0056d2);
+}
+
+.status-proof {
+    color: #333;
+    font-size: 1rem;
+    font-family: 'Poppins', sans-serif;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: scale(0.95); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+#payment-modal {
+  display: none; /* Hidden by default */
+  position: fixed;
+  z-index: 9999;
+  left: 0;
+  top: 0;
+  width: 100%;
+  height: 100%;
+  background-color: rgba(0, 0, 0, 0.85); /* Dark overlay */
+  justify-content: center;
+  align-items: center;
+  backdrop-filter: blur(2px);
+  animation: fadeIn 0.25s ease-in-out;
+}
+
+/* Fade-in animation */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* Close button */
+#payment-modal .close-modal {
+  position: absolute;
+  top: 1.5rem;
+  right: 2rem;
+  color: #fff;
+  font-size: 2rem;
+  font-weight: bold;
+  cursor: pointer;
+  transition: transform 0.2s ease;
+}
+#payment-modal .close-modal:hover {
+  transform: scale(1.2);
+}
+
+/* Receipt image */
+#payment-modal-img {
+  max-width: 90%;
+  max-height: 85vh;
+  border-radius: 10px;
+  box-shadow: 0 0 20px rgba(255, 255, 255, 0.25);
+  object-fit: contain;
+  background: #fff;
+  padding: 0.5rem;
 }

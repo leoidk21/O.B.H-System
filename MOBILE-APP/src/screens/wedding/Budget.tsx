@@ -10,9 +10,12 @@ import { faChevronRight, faUpload, faTrash } from "@fortawesome/free-solid-svg-i
 import NavigationSlider from "./ReusableComponents/NavigationSlider";
 import MenuBar from "./ReusableComponents/MenuBar";
 
+import * as SecureStore from 'expo-secure-store';
 import { useEvent } from '../../context/EventContext';
 
-type ExpenseStatus = "Pending" | "Proof Submitted" | "Paid" | "Verified" | "Rejected";
+const API_BASE = "https://ela-untraceable-foresakenly.ngrok-free.dev/api";
+
+type ExpenseStatus = "Pending" | "Uploading" | "Proof Submitted" | "Paid" | "Verified" | "Rejected";
 
 interface Expense {
   id: string;
@@ -104,34 +107,64 @@ const Budget: React.FC = () => {
     setCategoryModalVisible(true);
   };
 
-  // ... Image picker for proof upload
   const pickProofForExpense = async (expenseId: string) => {
     const permissionResult = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (permissionResult.granted === false) {
       Alert.alert("Permission required", "Permission to access photos is required to upload proof.");
       return;
     }
-    const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
-      quality: 0.7,
-      allowsEditing: true,
-    });
 
-    if (!result.canceled && result.assets && result.assets.length > 0) {
-      const uri = result.assets[0].uri;
-      updateExpense(expenseId, { proofUri: uri, status: "Proof Submitted" });
+    try {
+      // Show loading state immediately
+      updateExpense(expenseId, { status: "Uploading" });
 
-      try {
-        await uploadProofToServer(expenseId, uri);
-      } catch (err) {
-        Alert.alert("Upload failed", "Couldn't upload proof. Proof is kept locally for now.");
-      }
+      const proofUrl = await uploadProofToServer(expenseId, "");
+      
+      console.log("🎉 Proof compressed and saved, length:", proofUrl.length);
+      
+      // Update with compressed base64 data
+      updateExpense(expenseId, { 
+        proofUri: proofUrl,
+        status: "Proof Submitted" 
+      });
+      
+      Alert.alert("Success", "Proof saved successfully!");
+      
+    } catch (err) {
+      console.error('Upload error:', err);
+      Alert.alert("Upload failed", "Couldn't process the image. Please try again.");
+      updateExpense(expenseId, { status: "Pending" });
     }
   };
 
-  // ... Simulated upload
   const uploadProofToServer = async (expenseId: string, uri: string) => {
-    return new Promise<void>((resolve) => setTimeout(resolve, 700));
+    try {
+      console.log("📸 Converting and compressing image...");
+      
+      // Use lower quality for compression - these are the valid options
+      const compressedResult = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ImagePicker.MediaTypeOptions.Images,
+        quality: 0.3, // Lower quality = smaller file size (0.3 instead of 0.7)
+        allowsEditing: true,
+        base64: true, // Get base64 directly from ImagePicker
+        // Remove maxWidth and maxHeight - they're not valid options
+      });
+
+      if (compressedResult.canceled || !compressedResult.assets[0]) {
+        throw new Error("Image selection canceled");
+      }
+
+      const base64data = compressedResult.assets[0].base64;
+      const base64WithHeader = `data:image/jpeg;base64,${base64data}`;
+      
+      console.log("✅ Compressed base64 length:", base64WithHeader.length);
+      console.log("📊 File size:", Math.round(base64WithHeader.length * 0.75) / 1000, "KB");
+      
+      return base64WithHeader;
+    } catch (error) {
+      console.error('❌ Image processing error:', error);
+      throw error;
+    }
   };
 
   // ... Remove expense

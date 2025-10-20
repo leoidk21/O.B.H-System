@@ -27,7 +27,6 @@
     </div>
 
     <section class="guest-content">
-      <h1>Loading...</h1>
       <div class="cards">
         <div class="card going">
           <h2>0</h2>
@@ -49,6 +48,7 @@
             name="search" 
             id="search"
             placeholder="search by guest lists"
+            oninput="guestController.searchGuests(this.value)"
           >
             <button type="submit" class="searchButton">
               <i class="fa fa-search"></i>

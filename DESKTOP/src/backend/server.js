@@ -1,30 +1,31 @@
-// =======================
-// server.js (FIXED VERSION)
-// =======================
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
 const dotenv = require("dotenv");
 const pool = require("./db");
+const bodyParser = require('body-parser');
 
-// Load .env
 dotenv.config({ path: path.join(__dirname, ".env") });
-console.log("🚀 ================================");
 console.log("🚀 Server starting...");
-console.log("🚀 ================================");
-console.log("JWT_SECRET:", process.env.JWT_SECRET ? "LOADED" : "MISSING");
-console.log("GOOGLE_CLIENT_ID:", process.env.GOOGLE_CLIENT_ID ? "LOADED" : "MISSING");
 
-// Create app
 const app = express();
 
-// CORS - SIMPLIFIED
 app.use(cors());
 
-// Body parsing
-app.use(express.json());
+app.use(express.json({ 
+    limit: '10mb',
+    verify: (req, res, buf) => {
+        req.rawBody = buf;
+    }
+}));
 
-// Request logger
+app.use(express.urlencoded({ 
+    limit: '10mb', 
+    extended: true 
+}));
+
+app.use(bodyParser.json({ limit: '10mb' }));
+
 app.use((req, res, next) => {
   console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
   if (req.headers.authorization) {
@@ -33,43 +34,29 @@ app.use((req, res, next) => {
   next();
 });
 
-// ------------------------------
-// API ROUTES
-// ------------------------------
 app.use("/api/auth", require("./routes/regularAdminAuth"));
 app.use("/api/admin", require("./routes/regularAdminLogs"));
 app.use("/api/superadmin", require("./routes/superAdminLogs"));
 app.use("/api", require("./routes/mobile-users"));
 app.use("/api/event-plans", require("./routes/event-plan"));
 app.use("/api/admin/event-plans", require("./routes/event-auth"));
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
-// ------------------------------
-// TEST ENDPOINTS (Add these first)
-// ------------------------------
 app.get("/api/test", (req, res) => {
   console.log("TEST: Basic API test");
   res.json({ message: "Basic test works!", timestamp: new Date().toISOString() });
 });
 
-// ------------------------------
-// Health check endpoint
-// ------------------------------
 app.get("/api", (req, res) => {
-  console.log(" Health check hit");
+  console.log("Health check hit");
   res.json({ 
     message: "API is running",
     timestamp: new Date().toISOString()
   });
 });
 
-// ------------------------------
-// Serve static files (frontend)
-// ------------------------------
 app.use(express.static(path.join(__dirname, "../")));
 
-// ------------------------------
-// 404 handler - FIXED (remove the problematic one)
-// ------------------------------
 app.use((req, res) => {
   if (req.path.startsWith('/api/')) {
     console.log(`404 API: ${req.method} ${req.originalUrl}`);
@@ -78,14 +65,10 @@ app.use((req, res) => {
       path: req.originalUrl
     });
   } else {
-    // For non-API routes, serve the frontend
     res.sendFile(path.join(__dirname, "../LandingPage.html"));
   }
 });
 
-// ------------------------------
-// Global error handler - FIXED
-// ------------------------------
 app.use((err, req, res, next) => {
   console.error("Global Error Handler:", err);
   res.status(500).json({
@@ -94,22 +77,13 @@ app.use((err, req, res, next) => {
   });
 });
 
-// ------------------------------
-// Start Server
-// ------------------------------
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`🚀 ================================`);
   console.log(`🚀 Server started successfully!`);
-  console.log(`🚀 ================================`);
   console.log(`🚀 Local:   http://localhost:${PORT}`);
   console.log(`🚀 Network: http://192.168.1.7:${PORT}`);
-  console.log(`🚀 ================================`);
 });
 
-// ------------------------------
-// Test database connection
-// ------------------------------
 pool.query("SELECT NOW()", (err, res) => {
   if (err) {
     console.error("Database connection error:", err);

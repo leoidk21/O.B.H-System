@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, ReactNode, useEffect } from "react";
+import React, { createContext, useContext, useState, ReactNode, useEffect, useRef } from "react";
 import * as SecureStore from "expo-secure-store";
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
@@ -36,34 +36,37 @@ interface Expense {
 }
 
 interface EventContextType {
-  eventData: Record<string, any>;
-  updateEvent: (key: string, value: any) => Promise<void>;
-  saveEventToBackend: () => Promise<void>;
-  calculateCountdown: (eventDate: string) => {
-    days: number;
-    hours: number;
-    minutes: number;
-  };
-  submitEventToDesktop: () => Promise<void>;
-  getEventSummary: () => Record<string, any>;
-  addGuest: (guest: Omit<Guest, "id">) => void;
-  updateGuest: (id: string, updates: Partial<Guest>) => void;
-  removeGuest: (id: string) => void;
-  getGuests: () => Guest[];
-  getGuestStats: () => {
-    total: number;
-    accepted: number;
-    declined: number;
-    pending: number;
-  };
-  markEventAsSubmitted: () => Promise<void>;
-  resetEventSubmission: () => Promise<void>;
-  loadEventData: () => Promise<void>;
-  isEventSubmitted: () => Promise<boolean>;
-  debugStorageKeys: () => Promise<void>;
+    eventData: Record<string, any>;
+    updateEvent: (key: string, value: any) => Promise<void>;
+    saveEventToBackend: () => Promise<void>;
+    calculateCountdown: (eventDate: string) => {
+      days: number;
+      hours: number;
+      minutes: number;
+    };
+    submitEventToDesktop: () => Promise<void>;
+    getEventSummary: () => Record<string, any>;
+    addGuest: (guest: Omit<Guest, "id">) => void;
+    updateGuest: (id: string, updates: Partial<Guest>) => void;
+    removeGuest: (id: string) => void;
+    getGuests: () => Guest[];
+    getGuestStats: () => {
+      total: number;
+      accepted: number;
+      declined: number;
+      pending: number;
+    };
+    markEventAsSubmitted: () => Promise<void>;
+    resetEventSubmission: () => Promise<void>;
+    loadEventData: () => Promise<void>;
+    isEventSubmitted: () => Promise<boolean>;
+    debugStorageKeys: () => Promise<void>;
 
-  eventStatus: string;
-  refreshEventStatus: () => Promise<void>;
+    eventStatus: string;
+    refreshEventStatus: () => Promise<void>;
+    
+    // Add this new property
+    recoverEventData: () => Promise<boolean>;
 }
 
 const EventContext = createContext<EventContextType | undefined>(undefined);
@@ -76,43 +79,75 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
   const [eventData, setEventData] = useState<Record<string, any>>({});
   const [isInitialized, setIsInitialized] = useState(false);
   const [eventStatus, setEventStatus] = useState<string>('Pending');
+  const [isLoading, setIsLoading] = useState(false);
 
-  // Load event data from AsyncStorage
-  const loadEventData = async () => {
+    // Use ref to track current operation and prevent race conditions
+  const operationInProgress = useRef(false);
+  const dataVersion = useRef(0);
+
+  // 🔒 Enhanced load event data with locking mechanism
+  const loadEventData = async (forceReload = false) => {
+    if (operationInProgress.current && !forceReload) {
+      console.log('⏳ Operation already in progress, skipping load');
+      return;
+    }
+
     try {
+      operationInProgress.current = true;
+      setIsLoading(true);
+      
       const userId = await SecureStore.getItemAsync("userId");
       console.log('👤 Loading event data for userId:', userId);
       
       if (!userId) {
         console.log('❌ No userId found, setting empty data');
         setEventData({});
-        setIsInitialized(true);
         return;
       }
 
-      // Read from AsyncStorage (large data)
+      // Read from AsyncStorage
       const eventDataString = await AsyncStorage.getItem(eventKeyFor(userId));
       console.log('📦 Retrieved event data:', eventDataString ? `Length: ${eventDataString.length}` : 'NULL');
       
       if (eventDataString) {
-        const parsedData = JSON.parse(eventDataString);
-        console.log('✅ Loaded event data keys:', Object.keys(parsedData));
-        setEventData(parsedData);
+        try {
+          const parsedData = JSON.parse(eventDataString);
+          
+          // Validate data structure
+          if (parsedData && typeof parsedData === 'object') {
+            console.log('✅ Loaded event data keys:', Object.keys(parsedData));
+            setEventData(parsedData);
+            dataVersion.current++;
+          } else {
+            console.warn('⚠️ Invalid data structure, resetting');
+            await AsyncStorage.removeItem(eventKeyFor(userId));
+            setEventData({});
+          }
+        } catch (parseError) {
+          console.error('❌ Data corruption detected, resetting storage');
+          await AsyncStorage.removeItem(eventKeyFor(userId));
+          setEventData({});
+        }
       } else {
         console.log('📭 No event data found, setting empty object');
         setEventData({});
       }
-      
-      setIsInitialized(true);
     } catch (error) {
       console.error('❌ Error loading event data:', error);
-      setEventData({});
-      setIsInitialized(true);
+      // Don't reset data on error, keep existing data
+    } finally {
+      operationInProgress.current = false;
+      setIsLoading(false);
     }
   };
 
-  // Update event - ALWAYS reads from AsyncStorage first
+  // Enhanced update event with queue mechanism
   const updateEvent = async (key: string, value: any) => {
+    // Wait if operation is in progress
+    while (operationInProgress.current) {
+      await new Promise<void>((resolve) => setTimeout(() => resolve(), 100));
+    }
+
     const userId = await SecureStore.getItemAsync("userId");
     if (!userId) {
       console.log('❌ No userId found for update');
@@ -120,22 +155,25 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     }
 
     try {
-      // 🔥 CRITICAL FIX: Always read from AsyncStorage first
+      operationInProgress.current = true;
+      
+      // Always read fresh data from storage first
       const existingDataString = await AsyncStorage.getItem(eventKeyFor(userId));
       const existingData = existingDataString ? JSON.parse(existingDataString) : {};
       
       console.log("📖 Storage currently has", Object.keys(existingData).length, "keys for user:", userId);
+      console.log("🔄 Updating key:", key, "with value:", value);
 
       let newData;
       
       if (key === "guests_and_count" && typeof value === "object") {
         newData = { 
-          ...existingData, // ✅ Use data from AsyncStorage, NOT React state
+          ...existingData,
           guests: value.guests,
           guestCount: value.guestCount 
         };
       } else {
-        newData = { ...existingData, [key]: value }; // ✅ Use data from AsyncStorage
+        newData = { ...existingData, [key]: value };
       }
 
       console.log("🆕 New data will have", Object.keys(newData).length, "keys");
@@ -143,12 +181,21 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       // Update React state
       setEventData(newData);
 
-      // Save to AsyncStorage
-      await AsyncStorage.setItem(eventKeyFor(userId), JSON.stringify(newData));
-      console.log("💾 Saved to AsyncStorage for user:", userId);
+      // Save to AsyncStorage with error handling
+      try {
+        await AsyncStorage.setItem(eventKeyFor(userId), JSON.stringify(newData));
+        dataVersion.current++;
+        console.log("💾 Saved to AsyncStorage for user:", userId, "Version:", dataVersion.current);
+      } catch (storageError) {
+        console.error("❌ AsyncStorage save failed:", storageError);
+        // Try to recover by saving to a backup key
+        await AsyncStorage.setItem(`${eventKeyFor(userId)}_backup`, JSON.stringify(newData));
+      }
       
     } catch (error) {
-      console.error("❌ Failed to save:", error);
+      console.error("❌ Failed to update event:", error);
+    } finally {
+      operationInProgress.current = false;
     }
   };
 
@@ -227,6 +274,12 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     };
 
     const currentGuests = eventData.guests || [];
+
+    if (currentGuests.find((g: Guest) => g.name === guest.name && g.inviteLink === guest.inviteLink)) {
+      console.log('⚠️ Guest already exists');
+      return;
+    }
+
     const updatedGuests = [...currentGuests, newGuest];
 
     console.log('👥 ADD GUEST - After:', updatedGuests.length);
@@ -328,7 +381,6 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
       schedule: eventData.schedule || [],
       guests: guests,
       budget: eventData.budget || [],
-      venue: eventData.venue || { name: "", address: "" },
       eSignature: eventData.eSignature || null,
       totalGuests: guestStats.total,
       totalBudget: totalBudget,
@@ -384,6 +436,53 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     }
   };
 
+  useEffect(() => {
+    const initializeEventContext = async () => {
+      const userId = await SecureStore.getItemAsync("userId");
+      const token = await SecureStore.getItemAsync("userToken");
+
+      if (!userId || !token) {
+        console.log('❌ No user credentials found, skipping load');
+        setIsInitialized(true);
+        return;
+      }
+
+      console.log(`👤 Initializing for user ${userId}`);
+      
+      // Load data first, then refresh status
+      await loadEventData();
+      await refreshEventStatus();
+      
+      setIsInitialized(true);
+      console.log('✅ Event context initialized');
+    };
+
+    initializeEventContext();
+  }, []);
+
+  // Recover event data
+  const recoverEventData = async () => {
+    try {
+      const userId = await SecureStore.getItemAsync("userId");
+      if (!userId) return false;
+
+      // Try to load from backup
+      const backupData = await AsyncStorage.getItem(`${eventKeyFor(userId)}_backup`);
+      if (backupData) {
+        console.log('🔄 Recovering data from backup');
+        const parsedData = JSON.parse(backupData);
+        setEventData(parsedData);
+        await AsyncStorage.setItem(eventKeyFor(userId), backupData);
+        await AsyncStorage.removeItem(`${eventKeyFor(userId)}_backup`);
+        return true;
+      }
+      return false;
+    } catch (error) {
+      console.error('❌ Recovery failed:', error);
+      return false;
+    }
+  };
+
   // Debug function
   const debugStorageKeys = async () => {
     try {
@@ -404,26 +503,6 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
     }
   };
 
-  useEffect(() => {
-    const initializeEventContext = async () => {
-      const userId = await SecureStore.getItemAsync("userId");
-      const token = await SecureStore.getItemAsync("userToken");
-
-      if (!userId || !token) {
-        console.log('❌ No user credentials found, skipping load');
-        setIsInitialized(true);
-        return;
-      }
-
-      console.log(`👤 Initializing for user ${userId}`);
-      await loadEventData();
-      await refreshEventStatus();
-      setIsInitialized(true);
-    };
-
-    initializeEventContext();
-  }, []);
-
   return (
     <EventContext.Provider
       value={{
@@ -441,10 +520,11 @@ export const EventProvider: React.FC<EventProviderProps> = ({ children }) => {
         getGuestStats,
         markEventAsSubmitted,
         resetEventSubmission,
-        loadEventData,
+        loadEventData: () => loadEventData(true),
         isEventSubmitted,
         debugStorageKeys,
         refreshEventStatus,
+        recoverEventData,
       }}
     >
       {children}

@@ -14,6 +14,81 @@ body {
     border-bottom: 1px solid #e5e5e5;
 }
 
+.client-filter-select {
+    position: relative;
+    display: inline-block;
+    margin-bottom: 10px;
+    font-family: 'Poppins', sans-serif;
+    font-size: 14px;
+}
+
+.dropdown-selected {
+    gap: 6px;
+    display: flex;
+    color: #fff;
+    cursor: pointer;
+    user-select: none;
+    padding: 8px 18px;
+    border-radius: 6px;
+    white-space: nowrap;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.2s ease, transform 0.1s ease;
+    background: linear-gradient(135deg, #007bff, #0056d2);
+}
+
+.dropdown-selected:hover {
+    transform: translateY(-1px);
+    background: linear-gradient(135deg, #0069d9, #004bbf);
+}
+
+/* Dropdown menu */
+.dropdown-selected-menu {
+    left: -60px;
+    z-index: 1000;
+    display: none;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 6px;
+    position: absolute;
+    top: calc(100% + 4px);
+    width: calc(100% + 60px);
+    border: 1px solid #ddd;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+}
+
+/* Dropdown items */
+.dropdown-selected-item {
+    color: #000;
+    cursor: pointer;
+    background: #fff;
+    padding: 10px 15px;
+    white-space: nowrap;
+    transition: background 0.2s;
+    border-bottom: 1px solid #eee;
+}
+
+.dropdown-selected-item:last-child {
+    border-bottom: none;
+}
+
+.dropdown-selected-item:hover {
+    background: #f5f5f5;
+}
+
+.budget-dropdown-selected-menu {
+    z-index: 1000;
+    display: none;
+    overflow: hidden;
+    background: #fff;
+    border-radius: 6px;
+    position: absolute;
+    top: calc(100% + 4px);
+    width: calc(100% + 60px);
+    border: 1px solid #ddd;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.15);
+}
+
 .header-left {
     gap: 10px;
     display: flex;
@@ -52,15 +127,6 @@ body {
 .header-title {
     font-size: 16px;
     font-weight: 500;
-}
-
-.client-dropdown {
-    gap: 5px;
-    display: flex;
-    font-size: 14px;
-    cursor: pointer;
-    margin-bottom: 20px;
-    align-items: center;
 }
 
 .date-title {
@@ -201,32 +267,34 @@ body {
 }
 
 .timeline {
-    position: relative;
+  position: relative;
+  display: flex;
+  border-left: 2px solid #eee;
+  padding-left: 10px;
+  height: auto;
 }
 
-.timeline-line {
-    top: 0;
-    bottom: 0;
-    width: 2px;
-    z-index: 0;
-    left: 100px;
-    position: absolute;
-    background-color: #e5e5e5;
-}
-
-.time-slot {
-    display: grid;
-    min-height: 50px;
-    margin-left: 1rem;
-    position: relative;
-    align-items: flex-start;
-    grid-template-columns: 120px 40px 1fr;
+.time-scale {
+  width: 60px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 960px; /* 6 AM–10 PM = 16 hours * 60px */
 }
 
 .time-label {
-    color: #666;
-    font-size: 14px;
-    padding-top: 5px;
+  font-size: 12px;
+  color: #666;
+  height: 60px;
+  line-height: 60px;
+  text-align: right;
+  padding-right: 8px;
+}
+
+.event-layer {
+  position: relative;
+  flex: 1;
+  background: transparent;
 }
 
 .time-range {

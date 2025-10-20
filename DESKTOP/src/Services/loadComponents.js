@@ -186,6 +186,34 @@ async function loadPageContent(pageName) {
         }, 200); // Small delay to ensure DOM is fully rendered
     }
 
+    if (pageName === "BudgetPage" && window.initBudgetPage) {
+        console.log("Calling BudgetPage initialization...");
+        setTimeout(() => {
+            window.initBudgetPage();
+        }, 200);
+    }
+
+    if (pageName === "GuestPage" && window.initGuestPage) {
+        console.log("Calling GuestPage initialization...");
+        setTimeout(() => {
+            window.initGuestPage();
+        }, 200);
+    }
+
+    if (pageName === "ClientsPage" && window.initClientPage) {
+        console.log("Calling GuestPage initialization...");
+        setTimeout(() => {
+            window.initClientPage();
+        }, 200);
+    }
+
+    if (pageName === "LandingPage" && window.initializeLandingPage) {
+        console.log("Calling LandingPage initialization...");
+        setTimeout(() => {
+            window.initializeLandingPage();
+        }, 200);
+    }
+
     // --- Optional per-page init hook ---
     if (pageName === "AdminAccountPage" && typeof loadAdminProfile === "function") {
       loadAdminProfile();

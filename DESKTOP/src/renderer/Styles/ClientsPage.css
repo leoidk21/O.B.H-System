@@ -1,5 +1,11 @@
 .clients-content {
     margin: 2rem;
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+}
+
+.clients-content.ready {
+    opacity: 1;
 }
 
 .search-input {

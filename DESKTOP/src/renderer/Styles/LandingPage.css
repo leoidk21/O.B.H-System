@@ -4,6 +4,15 @@
     grid-template-columns: 250px 1fr;
 }
 
+.landing-content {
+    opacity: 0;
+    transition: opacity 0.3s ease-in-out;
+}
+
+.landing-content.ready {
+    opacity: 1;
+}
+
 .content-container {
     overflow-y: scroll;
     overflow-x: hidden;
@@ -161,6 +170,10 @@ td {
     display: inline-block;
 }
 
+.detail-row.last-row .status {
+    margin-left: 40px;
+}
+
 .status-pending {
     color: #c2185b;
     background: #fce4ec; 
@@ -209,23 +222,6 @@ td {
     justify-content: flex-end;
 }
 
-.dashboard-dropdown,
-.client-dropdown {
-    border: none;
-    color: #FFF;
-    cursor: pointer;
-    font-size: 14px;
-    padding: 8px 14px;
-    border-radius: 6px;
-    font-family: 'Poppins', sans-serif;
-    background: linear-gradient(135deg, #007bff, #0056d2);
-}
-
-.dashboard-dropdown:hover,
-.client-dropdown:hover {
-    background: #084298;
-}
-
 .client-requests-overview {
     margin: 2rem;
 }
@@ -249,21 +245,38 @@ td {
 }
 
 .modal-content {
-    min-width: 300px;
+    min-width: 400px;
     max-width: 600px;
     border-radius: 8px;
-    padding: 7px 22px 15px 20px;
     animation: fadeIn 0.3s ease-in-out;
     background: linear-gradient(135deg, #fffefc, #f9f6f2);
 }
 
+.event-details {
+    width: 90%;
+    color: #222;
+    max-width: 500px;
+    border-radius: 14px;
+    animation: fadeIn 0.25s ease;
+    font-family: "Inter", "Segoe UI", sans-serif;
+}
+
 .modal-header {
     display: flex;
-    position: relative;
     align-items: center;
+    margin: 6px 20px 10px 20px;
     flex-direction: row-reverse;
     justify-content: space-between;
-    border-bottom: 1px solid #e5e5e5;
+    border-bottom: 1px solid #eee;
+}
+
+.modal-body {
+    gap: 10px;
+    width: 100%;
+    display: flex;
+    padding-right: 0;
+    padding-left: 20px;
+    flex-direction: column;
 }
 
 .modal-header h3 {
@@ -276,38 +289,32 @@ td {
     color: #333;
     font-size: 30px;
     cursor: pointer;
-    font-weight: bold;
 }
 
-.modal-body {
-    gap: 10px;
+.status-row {
     display: flex;
-    margin-top: 15px;
-    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
 }
 
-#event-name,
-#event-email,
-#event-type,
-#event-pax,
-#event-date,
-#event-time,
-#event-guests,
-#event-venue,
-#event-status {
+.detail-row:not(:last-child) {
+    margin-bottom: 10px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #eee;
+}
+
+strong {
     color: #333;
     font-size: 1rem;
-    font-weight: 600;
-}
-
-#event-status {
-    color: #c0392b;
+    font-weight: 500;
 }
 
 .modal-footer {
     gap: 10px;
     display: flex;
     margin-top: 14px;
+    margin-left: 20px;
+    margin-right: 20px;
     align-items: center;
 }
 
@@ -326,7 +333,7 @@ td {
 
 .approve,
 .reject {
-    width: 100%;
+    width: 30%;
     border: none;
     color: #FFF;
     cursor: pointer;
@@ -334,8 +341,27 @@ td {
     font-weight: 500;
     padding: 8px 14px;
     border-radius: 6px;
+    margin-bottom: 14px;
     transition: background 0.2s;
     font-family: 'Poppins', sans-serif;
+}
+
+#event-name,
+#event-email,
+#event-type,
+#event-pax,
+#event-date,
+#event-time,
+#event-guests,
+#event-venue,
+#event-status {
+    color: #333;
+    font-size: 1rem;
+    font-weight: 600;
+}
+
+#event-status {
+    color: #c0392b;
 }
 
 @keyframes fadeIn {

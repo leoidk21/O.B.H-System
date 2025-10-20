@@ -12,7 +12,7 @@
     <!-- Placeholder -->
     <div id="sidebar-container"></div>
 
-    <div class="content-container">
+    <div class=content-container">
       <div class="content">
         <h1>Budget</h1>
         <svg width="26" height="26" viewBox="0 0 26 26" fill="none" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink">
@@ -59,6 +59,13 @@
           </div>
         </div>
 
+        <div id="payment-modal" class="modal">
+            <div class="modal-content">
+                <span class="close close-payment-modal">&times;</span>
+                <img id="payment-modal-img" src="" alt="Receipt proof" />
+            </div>
+        </div>
+
         <div class="budget-container">
           <h2 class="coordinators-title">Coordinators Fee</h2>
           <div class="table-container">
@@ -87,51 +94,53 @@
     <div class="categories-modal-container" id="categories-modal">
         <div class="categories-modal-content">
             <div class="categories-modal-header">
-                <span class="close-categories-modal">&times;</span>
-                <h3 class="modal-title">Expense Categories</h3>
+              <h3 class="modal-title">Expense Categories</h3>
+              <span id="closeModal" class="close-categories-modal">&times;</span>
             </div>
             <div class="categories-modal-body" id="categories-modal-body">
                 <!-- Categories will be populated here -->
             </div>
-            <div class="categories-modal-footer">
-                <button class="close-categories-modal">Close</button>
-            </div>
         </div>
-    </div>
-
-    <!-- ===== payment modal ===== -->
-    <div class="payment-modal-container" id="payment-modal">
-      <div class="payment-modal-content">
-        <div class="payment-modal-header">
-          <span class="close-modal">&times;</span>
-          <h3>Proof of Payment</h3>
-        </div>
-        <div class="payment-modal-body">
-          <img src="../assets/bcdb9d87-f4dd-4360-9a2b-4373f69d2dc5.jpeg" alt="proof of payment" class="modal-image">
-        </div>
-
-        <div class="payment-modal-footer">
-          <button class="mark-paid close-modal">Mark as Paid</button>
-          <button class="decline-payment close-modal">Decline Payment</button>
-        </div>
-      </div>
     </div>
 
     <!-- ===== send reminder modal ===== -->
     <div class="send-reminder-modal-container" id="send-reminder-modal">
-      <div class="send-reminder-content">
+        <div class="send-reminder-content">
+          <div id="sendReminderForm">
+            <div class="reminder-header">
+              <h3>Send a Reminder</h3>
+              <span class="close-reminder">&times;</span>
+            </div>
+  
+            <!-- Form Section -->
+            <Form class="send-reminder-form">
+              <label for="gName">Enter GCash Name</label>
+              <input type="text" placeholder="e.g. Leo Chavez">
+              
+              <label for="gNumber">Enter GCash Number</label>
+              <input type="text" placeholder="e.g. 09123456789">
 
-        <div class="send-reminder-modal-body">
-          <img src="../assets/CHECK.png" alt="check">
-          <h3>Sent Succesfully!</h3>
-          <p>Your reminder has been sent</p>
-        </div>
+              <label for="gNumber">Due Date</label>
+              <input type="date" placeholder="Pick a date">
+  
+              <label for="gNotes">Notes</label>
+              <textarea class="reminder-notes">The system has flagged this event as not paid. Please pay the coordinator's fee.</textarea>
+            
+              <div class="send-reminder-modal-footer" id="sendReminderBtn">
+                <button type="button" id="submitReminderBtn" class="send-reminder-btn">Send</button>
+              </div>
+            </Form>
+          </div>
 
-        <div class="send-reminder-modal-footer">
-          <button class="close-send-reminder">Okay</button>
+          <!-- Success Message -->
+          <div class="send-reminder-modal-body" id="sendReminderSuccess" style="display: none;">
+            <img src="../assets/CHECK.png" alt="check">
+            <h3>Sent Successfully!</h3>
+            <p>Your reminder has been sent</p>
+          </div>
         </div>
-      </div>
     </div>
+
   </main>
 </body>
 </html>

@@ -20,7 +20,6 @@ class GuestController {
     showNotification(message, type = 'info') {
         console.log(`📢 ${type.toUpperCase()}: ${message}`);
         
-        // Simple console notification
         const colors = {
             error: 'red',
             success: 'green', 
@@ -42,9 +41,22 @@ class GuestController {
             if (this.events.length > 0) {
                 this.selectEvent(this.events[0].id);
             }
+
+            this.showContent();
         } catch (error) {
             console.error("Failed to load events:", error);
             this.showNotification("Failed to load events", "error");
+            this.showContent();
+        }
+    }
+
+    showContent() {
+        const budgetContent = document.querySelector('.guest-content');
+        if (budgetContent) {
+            // Small delay to ensure DOM is fully updated
+            setTimeout(() => {
+                budgetContent.classList.add('ready');
+            }, 50);
         }
     }
 
@@ -173,6 +185,34 @@ class GuestController {
         }).join('');
     }
 
+    searchGuests(query) {
+        const searchTerm = query.toLowerCase().trim();
+
+        const filtered = this.guests.filter(guest =>
+            guest.guest_name && guest.guest_name.toLowerCase().includes(searchTerm)
+        );
+
+        const guestsTbody = document.querySelector('.table tbody');
+        if (!guestsTbody) return;
+
+        if (filtered.length === 0) {
+            guestsTbody.innerHTML = `
+                <tr><td colspan="2" class="no-data">No guests found</td></tr>
+            `;
+            return;
+        }
+
+        guestsTbody.innerHTML = filtered.map(guest => {
+            const status = this.getGuestStatus(guest.status);
+            return `
+                <tr>
+                    <td>${guest.guest_name}</td>
+                    <td><span class="status ${status.class}">${status.text}</span></td>
+                </tr>
+            `;
+        }).join('');
+    }
+
     getGuestStatus(status) {
         if (status === 'Confirmed' || status === 'Accepted') {
             return { class: 'guest-status-going', text: 'Going' };
@@ -215,3 +255,21 @@ class GuestController {
 
 // Initialize controller
 const guestController = new GuestController();
+
+function initGuestPage() {
+    console.log("Initializing Budget Page...");
+    
+    if (window.guestController) {
+        window.guestController = null;
+    }
+    
+    // Create new instance
+    window.guestController = new GuestController();
+}
+
+// Initialize immediately if script is loaded standalone
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initGuestPage);
+} else {
+    initGuestPage();
+}

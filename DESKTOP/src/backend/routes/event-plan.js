@@ -6,6 +6,77 @@ const router = express.Router();
 const fs = require('fs');
 const path = require('path');
 
+router.post('/upload-proof-base64', verifMobileAuth, async (req, res) => {
+  try {
+    const { expenseId, eventId, imageData } = req.body;
+    
+    console.log("📨 Received upload request:");
+    console.log("   eventId:", eventId);
+    console.log("   expenseId:", expenseId);
+    console.log("   imageData length:", imageData?.length);
+
+    if (!eventId || !expenseId || !imageData) {
+      console.log("❌ Missing required fields");
+      return res.status(400).json({ error: "Missing required fields" });
+    }
+
+    // First, get the current event data
+    const eventResult = await pool.query(
+      'SELECT expenses FROM event_plans WHERE id = $1',
+      [eventId]
+    );
+
+    if (eventResult.rows.length === 0) {
+      console.log("❌ Event not found with id:", eventId);
+      return res.status(404).json({ error: "Event not found" });
+    }
+
+    const currentExpenses = eventResult.rows[0].expenses || [];
+    console.log("📊 Current expenses count:", currentExpenses.length);
+
+    // Find and update the specific expense
+    let expenseFound = false;
+    const updatedExpenses = currentExpenses.map(expense => {
+      console.log("🔍 Checking expense:", expense.id, "vs", expenseId);
+      if (expense.id === expenseId) {
+        expenseFound = true;
+        console.log("✅ Found matching expense, updating proofUri");
+        return {
+          ...expense,
+          proofUri: imageData
+        };
+      }
+      return expense;
+    });
+
+    if (!expenseFound) {
+      console.log("❌ Expense not found in event expenses");
+      return res.status(404).json({ error: "Expense not found in event" });
+    }
+
+    console.log("🔄 Updated expenses:", updatedExpenses.length);
+
+    // Update the database with the modified expenses array
+    const updateResult = await pool.query(
+      'UPDATE event_plans SET expenses = $1 WHERE id = $2 RETURNING id',
+      [JSON.stringify(updatedExpenses), eventId]
+    );
+
+    console.log("💾 Database updated successfully:", updateResult.rows[0]);
+
+    res.json({ 
+      success: true, 
+      proofUrl: imageData,
+      message: "Proof uploaded successfully"
+    });
+
+  } catch (err) {
+    console.error("❌ Base64 upload error:", err);
+    console.error("❌ Error details:", err.stack);
+    res.status(500).json({ error: "Upload failed: " + err.message });
+  }
+});
+
 // FIXED: GET /event-plans/status - Correct parameter handling
 router.get('/status', verifMobileAuth, async (req, res) => {
     const numericUserId = parseInt(req.user.id);
@@ -132,6 +203,30 @@ router.get('/', verifMobileAuth, async (req, res) => {
         console.error('Error retrieving event plans:', error);
         res.status(500).json({ error: 'Server error while retrieving event plans' });
     }
+});
+
+// Get reminders for mobile app
+router.get('/payment-reminders', verifMobileAuth, async (req, res) => {
+  try {
+    const userId = req.user.id;
+    
+    const result = await pool.query(
+      `SELECT pr.*, ep.client_name, ep.event_type 
+       FROM payment_reminders pr
+       JOIN event_plans ep ON pr.event_id = ep.id
+       WHERE ep.user_id = $1 AND pr.status = 'pending'
+       ORDER BY pr.sent_at DESC`,
+      [userId]
+    );
+
+    res.json({ 
+      success: true, 
+      reminders: result.rows 
+    });
+  } catch (err) {
+    console.error("❌ Get reminders error:", err);
+    res.status(500).json({ error: "Failed to fetch reminders" });
+  }
 });
 
 // GET /event-plans/:id - Get single event plan
@@ -375,4 +470,32 @@ router.get('/approved/clients', authenticateToken, async (req, res) => {
     }
 })
 
+// Send reminder endpoint
+router.post('/send-reminder', authenticateToken, async (req, res) => {
+  console.log("🔔 Send-reminder route hit! Body:", req.body);
+
+  try {
+    const { eventId, clientName, gcashName, gcashNumber, dueDate, notes } = req.body;
+    
+    console.log("📧 Sending reminder for event:", eventId);
+    
+    // Store reminder in database
+    const result = await pool.query(
+      `INSERT INTO payment_reminders 
+       (event_id, client_name, gcash_name, gcash_number, due_date, notes, sent_at)
+       VALUES ($1, $2, $3, $4, $5, $6, NOW())
+       RETURNING *`,
+      [eventId, clientName, gcashName, gcashNumber, dueDate, notes]
+    );
+
+    res.json({ 
+      success: true, 
+      message: "Reminder sent successfully",
+      reminder: result.rows[0]
+    });
+  } catch (err) {
+    console.error("❌ Send reminder error:", err);
+    res.status(500).json({ error: "Failed to send reminder" });
+  }
+});
 module.exports = router;

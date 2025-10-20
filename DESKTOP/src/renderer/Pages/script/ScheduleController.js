@@ -56,8 +56,10 @@ class ScheduleContainer {
         }
 
         if (!checkAuth()) return;
-            await this.loadSchedule();
-            this.initializeCalendarWithEvents();
+
+        await this.loadSchedule();
+
+        this.initializeCalendarWithEvents();
         document.querySelector('.schedule-content').classList.add('ready');
     }
 
@@ -66,10 +68,15 @@ class ScheduleContainer {
         try {
             const data = await fetchApprovedEvents('schedule');
             this.approvedEvents = data.events;
+            
             // Populate client dropdown
             this.populateClientFilter();
+            
+            // Return promise to ensure completion
+            return true;
         } catch (error) {
             showNotification("Failed to load schedule", "error");
+            return false;
         }
     }
 
@@ -81,19 +88,46 @@ class ScheduleContainer {
         const uniqueClients = [...new Set(this.approvedEvents.map(event => event.client_name))];
         
         clientDropdown.innerHTML = `
-            <select class="client-filter-select" onchange="scheduleContainer.filterByClient(this.value)">
-                <option value="all">All Clients</option>
-                ${uniqueClients.map(client => 
-                    `<option value="${client}">${client}</option>`
-                ).join('')}
-            </select>
-        `;
-    }
+            <div class="client-filter-select">
+                <div class="dropdown-selected" onclick="toggleClientDropdown()">
+                    All Clients ▼
+                </div>
+                <div class="dropdown-selected-menu" id="dropdownMenu">
+                ${uniqueClients.map(client => `
+                    <div class="dropdown-selected-item" onclick="scheduleContainer.filterByClient('${client}')">
+                        ${client}
+                    </div>
+                `).join('')}
+                </div>
+            </div>
+            `;
+        }
 
-    // FILTER BY CLIENT NAME 
+
     filterByClient(clientName) {
         this.currentClientFilter = clientName;
         this.initializeCalendarWithEvents();
+
+        const fc = window.functionalCalendar;
+        if (!fc) return;
+
+        const filteredEvents = this.getFilteredEvents();
+
+        if (filteredEvents.length > 0) {
+            // 🗓️ Get the first event date for that client
+            const firstEventDate = new Date(filteredEvents[0].event_date);
+
+            // Update the calendar's selected date
+            fc.selectedDate = firstEventDate;
+            fc.currentDate = firstEventDate;
+
+            // Re-render the calendar to visually jump to that month/day
+            fc.renderCalendar();
+            fc.loadEventsForDate(firstEventDate);
+        } else {
+            // If no events found for client, clear timeline
+            fc.loadEventsForDate(fc.selectedDate);
+        }
     }
 
     // GET FILTERED EVENTS
@@ -480,64 +514,79 @@ class FunctionalCalendar {
     // RENDER EVENTS
     renderEvents(events) {
         const timeline = document.querySelector('.timeline');
-        
-        if (!timeline) {
-            console.error("Timeline element not found");
-            return;
+        if (!timeline) return;
+
+        // Keep the time labels column intact
+        let eventLayer = timeline.querySelector('.event-layer');
+        if (!eventLayer) {
+            eventLayer = document.createElement('div');
+            eventLayer.className = 'event-layer';
+            timeline.appendChild(eventLayer);
         }
-
-        // Clear existing events
-        const existingSlots = timeline.querySelectorAll('.time-slot');
-        existingSlots.forEach(slot => slot.remove());
-
-        const existingNoEvents = timeline.querySelectorAll('.no-events');
-        existingNoEvents.forEach(msg => msg.remove());
+        eventLayer.innerHTML = '';
 
         if (events.length === 0) {
-            const noEventsDiv = document.createElement('div');
-            noEventsDiv.className = 'no-events';
-            noEventsDiv.innerHTML = '<p style="text-align: center; color: #666; padding: 40px;">No events scheduled for this date.</p>';
-            timeline.appendChild(noEventsDiv);
+            eventLayer.innerHTML = `<div class="no-events">
+            <p style="text-align:center;color:#666;padding:40px;">No events scheduled for this date.</p>
+            </div>`;
             return;
         }
 
-        // Generate time slots for ALL events (allowing overlaps)
-        const allTimeSlots = this.generateAllTimeSlots(events);
-        
-        allTimeSlots.forEach(slot => {
-            const timeSlotDiv = document.createElement('div');
-            timeSlotDiv.className = 'time-slot';
-            
-            const timeLabelDiv = document.createElement('div');
-            timeLabelDiv.className = 'time-label';
-            timeLabelDiv.textContent = slot.time;
-            
-            const timeRangeDiv = document.createElement('div');
-            timeRangeDiv.className = 'time-range';
-            
+        const timelineStartHour = 6;   // 6:00 AM start
+        const timelineEndHour = 22;    // 10:00 PM end
+        const minutesPerPixel = 1;     // 1 minute = 1px (adjust for scaling)
+        const hourHeight = 60 * minutesPerPixel;
+        const timelineHeight = (timelineEndHour - timelineStartHour) * hourHeight;
+        eventLayer.style.height = `${timelineHeight}px`;
+
+        // 🧩 Draw event cards
+        events.forEach(event => {
+            const start = this.parseTime(event.time);
+            const end = this.parseTime(event.endTime);
+
+            // Skip invalid times
+            if (isNaN(start) || isNaN(end)) return;
+
+            // Calculate top offset and height
+            const startOffset = (start - timelineStartHour * 60) * minutesPerPixel;
+            const eventHeight = (end - start) * minutesPerPixel;
+
+            // Clamp within visible range
+            if (startOffset + eventHeight < 0 || startOffset > timelineHeight) return;
+
+            // 🟨 Event card element
             const eventDiv = document.createElement('div');
-            
-            if (slot.events && slot.events.length > 0) {
-                // Handle multiple events at the same time (overlapping)
-                if (slot.events.length === 1) {
-                    // Single event
-                    const event = slot.events[0];
-                    eventDiv.className = `event-card ${event.type}`;
-                    eventDiv.innerHTML = this.createEventHTML(event);
-                } else {
-                    // Multiple overlapping events
-                    eventDiv.className = 'event-card overlapping-events';
-                    eventDiv.innerHTML = this.createOverlappingEventsHTML(slot.events);
-                }
-            }
-            
-            timeSlotDiv.appendChild(timeLabelDiv);
-            timeSlotDiv.appendChild(timeRangeDiv);
-            timeSlotDiv.appendChild(eventDiv);
-            
-            timeline.appendChild(timeSlotDiv);
+            eventDiv.className = `event-card ${event.type}`;
+
+            Object.assign(eventDiv.style, {
+                position: 'absolute',
+                top: `${startOffset}px`,
+                height: `${eventHeight}px`,
+                left: '70px',
+                right: '20px',
+                background: '#FFF3CD',
+                border: '1px solid #FAD376',
+                borderRadius: '8px',
+                padding: '8px 12px',
+                overflow: 'hidden',
+                boxSizing: 'border-box',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'center',
+                boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
+            });
+
+            eventDiv.innerHTML = `
+                <div class="event-title" style="font-weight:600;">${event.title}</div>
+                <div class="event-client" style="font-size:13px;">${event.clientName}</div>
+                <div class="event-time" style="font-size:12px;color:#555;">${event.time} - ${event.endTime}</div>
+                <div class="event-venue" style="font-size:12px;">📍 ${event.notes || 'Venue TBD'}</div>
+            `;
+
+            eventLayer.appendChild(eventDiv);
         });
     }
+
 
     // GET ALL POSSIBLE TIME SLOTS
     generateAllTimeSlots(events) {
@@ -794,3 +843,18 @@ window.initializeScheduleCalendar = function() {
     }
     return false;
 };
+
+function toggleClientDropdown() {
+    const menu = document.getElementById('dropdownMenu');
+    if (!menu) return;
+
+    menu.style.display = menu.style.display === 'block' ? 'none' : 'block';
+}
+
+document.addEventListener('click', (e) => {
+    const menu = document.getElementById('dropdownMenu');
+    const trigger = document.querySelector('.dropdown-selected');
+    if (menu && !e.target.closest('.client-filter-select')) {
+        menu.style.display = 'none';
+    }
+});

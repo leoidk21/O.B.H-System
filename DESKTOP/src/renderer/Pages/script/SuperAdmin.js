@@ -46,7 +46,7 @@ async function loadLogs(page = 1) {
         const dateFrom = document.getElementById("filterDateFrom").value;
         const dateTo = document.getElementById("filterDateTo").value;
 
-        let url = `${API_BASE}/superadmin/logs?page=${page}&limit=20`;
+        let url = `${API_BASE}/superadmin/logs?page=${page}&limit=6`;
         if (adminFilter) url += `&admin_id=${adminFilter}`;
         if (pageFilter) url += `&target_page=${pageFilter}`;
         if (dateFrom) url += `&date_from=${dateFrom}`;
