@@ -49,7 +49,7 @@ import { ESignatureSvg } from './src/screens/icons/svg/ESignatureSvg';
 import { ChecklistSvg } from './src/screens/icons/svg/ChecklistSvg';
 import { GuestSvg } from './src/screens/icons/svg/GuestSvg';
 import { ScheduleSvg } from './src/screens/icons/svg/ScheduleSvg';
-import { GallerySvg } from './src/screens/icons/svg/GallerySvg';
+import { PaymentSvg } from './src/screens/icons/svg/PaymentSvg';
 import { AccountSvg } from './src/screens/icons/svg/AccountSvg';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -110,7 +110,7 @@ export default function App() {
             <Stack.Screen name="BudgetSvg" component={BudgetSvg} />
             <Stack.Screen name="GuestSvg" component={GuestSvg} />
             <Stack.Screen name="ScheduleSvg" component={ScheduleSvg} />
-            <Stack.Screen name="GallerySvg" component={GallerySvg} />
+            <Stack.Screen name="PaymentSvg" component={PaymentSvg} />
             <Stack.Screen name="ESignatureSvg" component={ESignatureSvg} />
             <Stack.Screen name="AccountSvg" component={AccountSvg} />
 

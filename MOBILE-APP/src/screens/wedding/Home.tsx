@@ -23,7 +23,7 @@ import { ScheduleSvg } from "../icons/svg/ScheduleSvg";
 import { BudgetSvg } from "../icons/svg/BudgetSvg";
 import { GuestSvg } from "../icons/svg/GuestSvg";
 import { ESignatureSvg } from "../icons/svg/ESignatureSvg";
-import { GallerySvg } from "../icons/svg/GallerySvg";
+import { PaymentSvg } from "../icons/svg/PaymentSvg";
 import { AccountSvg } from "../icons/svg/AccountSvg";
 
 import { useEvent } from '../../context/EventContext';
@@ -54,8 +54,8 @@ const Home = () => {
       { label: "Schedule", image: ScheduleSvg, route: "Schedule" },
       { label: "Budget", image: BudgetSvg, route: "Budget" },
       { label: "Guest", image: GuestSvg, route: "Guest" },
+      { label: "Payment", image: PaymentSvg, route: "Payment" },
       { label: "ESignature", image: ESignatureSvg, route: "ESignature" },
-      { label: "Gallery", image: GallerySvg, route: "Gallery" },
       { label: "Account", image: AccountSvg, route: "Account" },
    ];
 

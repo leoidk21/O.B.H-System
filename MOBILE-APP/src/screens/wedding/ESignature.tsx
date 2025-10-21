@@ -29,6 +29,7 @@ const ESignature  = () => {
   const [signature, setSignature] = useState<string | null>(null);
   const [showSubmissionModal, setShowSubmissionModal] = useState(false);
   const navigation: NavigationProp<ParamListBase> = useNavigation();
+  const [loading, setLoading] = useState(false);
 
   // Step 1: Handle signature capture
   const handleSaveSignature = () => {
@@ -47,6 +48,7 @@ const ESignature  = () => {
 
   // Step 3: Handle final submission
   const handleConfirmSubmission = async () => {
+    setLoading(true);
     try {
         await submitEventToDesktop();
         Alert.alert('Success', 'Event submitted successfully!');
@@ -55,6 +57,8 @@ const ESignature  = () => {
         navigation.navigate('Event' as never);
     } catch (error) {
         Alert.alert('Error', 'Failed to submit event. Please try again.');
+    }  finally {
+      setLoading(false);
     }
   };
 
@@ -65,7 +69,6 @@ const ESignature  = () => {
     updateEvent('eSignature', null);
   };
 
-  // Updated validation function with correct keys
   const validateEventData = () => {
     const errors: string[] = [];
 
@@ -158,10 +161,19 @@ const ESignature  = () => {
 
                 <View>
                     <TouchableOpacity
-                    onPress={handleSaveSignature}
-                    style={styles.confirmButton}         
+                        onPress={handleSaveSignature}
+                        style={[
+                            styles.confirmButton,
+                            loading && styles.disabledButton
+                        ]}
+                        disabled={loading}   
                     >
-                        <Text style={styles.saveText}>Save</Text>
+                        <Text style={[
+                            styles.saveText,
+                            loading && styles.disabledText
+                        ]}>
+                            {loading ? 'Saving...' : 'Save'}
+                        </Text>
                     </TouchableOpacity>
                 </View>
 
@@ -454,6 +466,14 @@ const styles = StyleSheet.create({
 
     normalField: {
         color: '#333',
+    },
+
+    disabledButton: {
+        opacity: 0.5,
+    },
+
+    disabledText: {
+        opacity: 0.5,
     },
 });
 

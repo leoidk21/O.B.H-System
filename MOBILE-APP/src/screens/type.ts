@@ -45,6 +45,7 @@ export type RootStackParamList = {
   GuestSvg: undefined;
   ScheduleSvg: undefined;
   GallerySvg: undefined;
+  PaymentSvg: undefined;
   ESignatureSvg: undefined;
   AccountSvg: undefined;
   

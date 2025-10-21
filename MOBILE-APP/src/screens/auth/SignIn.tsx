@@ -26,9 +26,7 @@ const SignIn = () => {
   };
 
   const navigation: NavigationProp<ParamListBase> = useNavigation();
-  const { loadEventData } = useEvent();
-    const { eventData } = useEvent();
-
+  const { loadEventData, resetEventState } = useEvent();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,19 +39,23 @@ const SignIn = () => {
 
       console.log('Logging in as:', user.id);
 
-      // Store user info first
-      await SecureStore.setItemAsync('userToken', token);
-      await SecureStore.setItemAsync('userId', String(user.id));
-      await SecureStore.setItemAsync('userEmail', user.email);
+      // GET CURRENT USER ID BEFORE STORING NEW ONE
+      const previousUserId = await SecureStore.getItemAsync('userId');
+      
+      // Store NEW user info - FIXED SECURESTORE USAGE
+      await SecureStore.setItemAsync('userToken', token, {});
+      await SecureStore.setItemAsync('userId', String(user.id), {});
+      await SecureStore.setItemAsync('userEmail', user.email, {});
       console.log('User credentials stored.');
 
-      // Check submission status (optional logging)
-      const hasSubmitted = await SecureStore.getItemAsync(`hasSubmittedEvent_${user.id}`);
-      console.log(hasSubmitted === 'true' 
-        ? 'User has previously submitted event - keeping data intact'
-        : 'No previous submission or has draft data');
+      // CRITICAL: CLEAR REACT STATE WHEN SWITCHING USERS
+      if (previousUserId && previousUserId !== String(user.id)) {
+        console.log('Switching users, clearing React state...');
+        const { resetEventState } = useEvent();
+        await resetEventState();
+      }
 
-      // Load event data (preserves both submitted and draft data)
+      // Now load event data for the NEW user
       console.log('Loading existing event data for user...');
       await loadEventData();
 
@@ -62,6 +64,19 @@ const SignIn = () => {
       Alert.alert("Error", err.error || "Invalid email or password");
     } finally {
       setLoading(false);
+    }
+  };
+
+  // Helper function to check for existing data
+  const checkForExistingEventData = async (userId: string): Promise<boolean> => {
+    try {
+      const eventData = await AsyncStorage.getItem(`eventData_${userId}`);
+      const hasData = !!eventData && eventData.length > 50; // Basic validation
+      console.log('📊 Existing data check:', hasData ? 'Data found' : 'No data');
+      return hasData;
+    } catch (error) {
+      console.error('Error checking existing data:', error);
+      return false;
     }
   };
 

@@ -6,6 +6,7 @@ import colors from '../config/colors';
 import { useNavigation } from '@react-navigation/native';
 import { NavigationProp, ParamListBase } from '@react-navigation/native';
 import { Alert } from 'react-native';
+import { KeyboardAwareScrollView } from 'react-native-keyboard-aware-scroll-view';
 import { widthPercentageToDP as wp, heightPercentageToDP as hp } from 'react-native-responsive-screen';
 
 import { signup } from '../auth/user-auth';
@@ -18,7 +19,7 @@ const SignUp = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   
-  const { resetEventSubmission, loadEventData } = useEvent(); // ADD THIS
+  const { resetEventSubmission, loadEventData } = useEvent();
 
   const handleSignUp = async () => {
     console.log('Values:', { firstName, lastName, email });
@@ -80,7 +81,6 @@ const SignUp = () => {
   const [isEmailFocused, setIsEmailFocused] = useState(false);
   const [isPasswordFocused, setIsPasswordFocused] = useState(false);
 
-  // Add this to dismiss keyboard when tapping outside
   const dismissKeyboard = () => {
     Keyboard.dismiss();
   };
@@ -96,94 +96,98 @@ const SignUp = () => {
       <SafeAreaView style={{ flex: 1 }}>
         <TouchableWithoutFeedback onPress={dismissKeyboardAndBlur}>
           <View style={{ flex: 1 }}>
-            <KeyboardAvoidingView 
-              behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-              style={{ flex: 1 }}
-              keyboardVerticalOffset={Platform.OS === 'ios' ? 0 : 0}
-            >
               <LinearGradient
                 colors={['#FFFFFF', '#f2e8e2ff']}
                 style={styles.container}
               >
-                <ScrollView 
+              <KeyboardAwareScrollView
                   contentContainerStyle={styles.scrollContent}
                   keyboardShouldPersistTaps="handled"
                   showsVerticalScrollIndicator={false}
+                  enableOnAndroid={true}
+                  extraScrollHeight={20}
+                  enableAutomaticScroll={true}
                 >
-                  <View style={styles.centeredContent}> 
-                    <Image 
-                      source={require('../../assets/Logo.png')}
-                      style={{
-                        width: wp('58%'),
-                        height: wp('58%'),
-                      }} 
-                      resizeMode='contain'
-                    />
-                    <Text style={[styles.topText, { fontSize: wp('5.5%') }]}>Create an account</Text>
-                  </View>
+                  <ScrollView 
+                      contentContainerStyle={styles.scrollContent}
+                      keyboardShouldPersistTaps="handled"
+                      showsVerticalScrollIndicator={false}
+                  >
+                    <View style={styles.centeredContent}> 
+                      <Image 
+                        source={require('../../assets/Logo.png')}
+                        style={{
+                          width: wp('58%'),
+                          height: wp('58%'),
+                        }} 
+                        resizeMode='contain'
+                      />
+                      <Text style={[styles.topText, { fontSize: wp('5.5%') }]}>Create an account</Text>
+                    </View>
 
-                  <View style={styles.formContainer}>
-                    <TextInput
-                      ref={firstNameRef}
-                      placeholder="First Name"
-                      value={firstName}
-                      onChangeText={setFirstName}
-                      style={[
-                        styles.textInput,
-                        isFirstNameFocused && styles.textInputFocused
-                      ]}
-                      onFocus={() => setIsFirstNameFocused(true)}
-                      onBlur={() => setIsFirstNameFocused(false)}
-                    />
+                    <View style={styles.formContainer}>
+                      <TextInput
+                        ref={firstNameRef}
+                        placeholder="First Name"
+                        value={firstName}
+                        onChangeText={setFirstName}
+                        style={[
+                          styles.textInput,
+                          isFirstNameFocused && styles.textInputFocused
+                        ]}
+                        onFocus={() => setIsFirstNameFocused(true)}
+                        onBlur={() => setIsFirstNameFocused(false)}
+                      />
 
-                    <TextInput
-                      ref={lastNameRef}
-                      placeholder="Last Name"
-                      value={lastName}
-                      onChangeText={setLastName}
-                      style={[
-                        styles.textInput,
-                        isLastNameFocused && styles.textInputFocused
-                      ]}
-                      onFocus={() => setIsLastNameFocused(true)}
-                      onBlur={() => setIsLastNameFocused(false)}
-                    />
+                      <TextInput
+                        ref={lastNameRef}
+                        placeholder="Last Name"
+                        value={lastName}
+                        onChangeText={setLastName}
+                        style={[
+                          styles.textInput,
+                          isLastNameFocused && styles.textInputFocused
+                        ]}
+                        onFocus={() => setIsLastNameFocused(true)}
+                        onBlur={() => setIsLastNameFocused(false)}
+                      />
 
-                    <TextInput
-                      ref={emailRef}
-                      placeholder='Email' 
-                      value={email}
-                      onChangeText={setEmail}           
-                      style={[
-                        styles.textInput,
-                        isEmailFocused && styles.textInputFocused
-                      ]}
-                      onFocus={() => setIsEmailFocused(true)}
-                      onBlur={() => setIsEmailFocused(false)}
-                    />
+                      <TextInput
+                        ref={emailRef}
+                        placeholder='Email' 
+                        value={email}
+                        onChangeText={setEmail}           
+                        style={[
+                          styles.textInput,
+                          isEmailFocused && styles.textInputFocused
+                        ]}
+                        onFocus={() => setIsEmailFocused(true)}
+                        onBlur={() => setIsEmailFocused(false)}
+                      />
 
-                    <TextInput
-                      ref={passwordRef}
-                      placeholder='Password' 
-                      value={password}
-                      onChangeText={setPassword}
-                      secureTextEntry
-                      style={[
-                        styles.textInput,
-                        isPasswordFocused && styles.textInputFocused
-                      ]}
-                      onFocus={() => setIsPasswordFocused(true)}
-                      onBlur={() => setIsPasswordFocused(false)}        
-                    />
-                    
-                    <TouchableOpacity 
-                      style={styles.submitBtn}
-                      onPress={handleSignUp}
-                    >
-                      <Text style={styles.submitText}>SIGN UP</Text>
-                    </TouchableOpacity>
-                  </View>
-                </ScrollView>
+                      <TextInput
+                        ref={passwordRef}
+                        placeholder='Password' 
+                        value={password}
+                        onChangeText={setPassword}
+                        secureTextEntry
+                        style={[
+                          styles.textInput,
+                          isPasswordFocused && styles.textInputFocused
+                        ]}
+                        onFocus={() => setIsPasswordFocused(true)}
+                        onBlur={() => setIsPasswordFocused(false)}        
+                      />
+                      
+                      <TouchableOpacity 
+                        style={styles.submitBtn}
+                        onPress={handleSignUp}
+                      >
+                        <Text style={styles.submitText}>SIGN UP</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </ScrollView>
+                </KeyboardAwareScrollView>
               </LinearGradient>
               <View style={styles.loginContainer}>
                 <TouchableOpacity onPress={() => navigation.navigate('SignIn')}>
@@ -193,7 +197,6 @@ const SignUp = () => {
                   </Text>
                 </TouchableOpacity>
               </View>
-            </KeyboardAvoidingView>
           </View>
         </TouchableWithoutFeedback>
       </SafeAreaView> 

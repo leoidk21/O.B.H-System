@@ -36,14 +36,13 @@ class ClientController {
             <tr>
                 <td>${client.client_name}</td>
                 <td>${client.client_email || 'Not provided'}</td>
-                <td>${client.client_phone || 'Not provided'}</td>
                 <td>${client.event_type}</td>
                 <td>${this.formatDate(client.submitted_at)}</td>
             </tr>
         `).join('');
     }
 
-    // ✅ FIXED search method
+    // FIXED search method
     searchClients(query) {
         const searchTerm = query.toLowerCase().trim();
 

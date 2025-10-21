@@ -441,26 +441,28 @@ router.get('/approved/budget', authenticateToken, async (req, res) => {
     }
 });
 
-// Get approved events for clients page
+// Get approved events for clients page WITH email from mobile_users
 router.get('/approved/clients', authenticateToken, async (req, res) => {
-        try {
+    try {
         const result = await pool.query(
             `SELECT 
-                id,
-                client_name,
-                client_email,
-                client_phone,
-                event_type,
-                event_date,
-                package,
-                guest_count,
-                venue,
-                partner_name,
-                submitted_at,
-                status
-             FROM event_plans 
-             WHERE status = 'Approved'
-             ORDER BY client_name, event_date DESC`
+                ep.id,
+                ep.client_name,
+                mu.email as client_email,  -- Get email from mobile_users
+                ep.client_phone,
+                ep.event_type,
+                ep.event_date,
+                ep.package,
+                ep.guest_count,
+                ep.venue,
+                ep.partner_name,
+                ep.submitted_at,
+                ep.status,
+                ep.user_id  -- Make sure this links to mobile_users.id
+             FROM event_plans ep
+             LEFT JOIN mobile_users mu ON ep.user_id = mu.id  -- Join with mobile_users
+             WHERE ep.status = 'Approved'
+             ORDER BY ep.client_name, ep.event_date DESC`
         );
         
         res.json({ success: true, events: result.rows });
@@ -468,7 +470,7 @@ router.get('/approved/clients', authenticateToken, async (req, res) => {
         console.error("Get approved clients events error:", err.message);
         res.status(500).json({ error: "Server error" });
     }
-})
+});
 
 // Send reminder endpoint
 router.post('/send-reminder', authenticateToken, async (req, res) => {
@@ -477,11 +479,11 @@ router.post('/send-reminder', authenticateToken, async (req, res) => {
   try {
     const { eventId, clientName, gcashName, gcashNumber, dueDate, notes } = req.body;
     
-    console.log("📧 Sending reminder for event:", eventId);
+    console.log("Sending reminder for event:", eventId);
     
     // Store reminder in database
     const result = await pool.query(
-      `INSERT INTO payment_reminders 
+      `INSERT INTO payment_reminders
        (event_id, client_name, gcash_name, gcash_number, due_date, notes, sent_at)
        VALUES ($1, $2, $3, $4, $5, $6, NOW())
        RETURNING *`,

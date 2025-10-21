@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { StyleSheet, Text, View, Image, Dimensions, TouchableOpacity, TextInput, ScrollView} from "react-native";
+import { StyleSheet, Text, View, Image, Dimensions, TouchableOpacity, TextInput, ScrollView, KeyboardAvoidingView, TouchableWithoutFeedback, Keyboard, Platform} from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { FontAwesomeIcon } from "@fortawesome/react-native-fontawesome";
 import { faChevronLeft } from "@fortawesome/free-solid-svg-icons";
@@ -15,6 +15,10 @@ import { Alert } from "react-native";
 import { useEvent } from '../../context/EventContext';
 
 const ClientsName = () => {
+  const dismissKeyboard = () => {
+    Keyboard.dismiss();
+  };
+
   const navigation: NavigationProp<ParamListBase> = useNavigation();
 
   const { updateEvent, debugStorageKeys } = useEvent();
@@ -39,118 +43,130 @@ const ClientsName = () => {
   return (
     <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1 }}>
-          <LinearGradient
-            colors={["#FFFFFF", "#f2e8e2ff"]}
-            style={styles.container}
-          >
-            <View
-              style={{ flexDirection: "row", justifyContent: "space-between" }}
+           <TouchableWithoutFeedback onPress={dismissKeyboard}>
+            <LinearGradient
+              colors={["#FFFFFF", "#f2e8e2ff"]}
+              style={styles.container}
             >
-              <View>
-                <TouchableOpacity
-                  style={styles.backBtn}
-                  onPress={() => navigation.navigate("EventPrice")}
-                >
-                  <FontAwesomeIcon
-                    icon={faChevronLeft}
-                    size={18}
-                    color="#343131"
-                  />
-                </TouchableOpacity>
-              </View>
+            <KeyboardAvoidingView 
+                behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+                style={{ flex: 1 }}
+                keyboardVerticalOffset={Platform.OS === 'ios' ? hp('2%') : 0}
+            >
+              <ScrollView 
+                  contentContainerStyle={styles.scrollContent}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+              > 
+                  <View
+                    style={{ flexDirection: "row", justifyContent: "space-between" }}
+                  >
+                    <View>
+                      <TouchableOpacity
+                        style={styles.backBtn}
+                        onPress={() => navigation.navigate("EventPrice")}
+                      >
+                        <FontAwesomeIcon
+                          icon={faChevronLeft}
+                          size={18}
+                          color="#343131"
+                        />
+                      </TouchableOpacity>
+                    </View>
 
-              <View style={styles.step}>
-                  <View style={[styles.stepDot, { backgroundColor: colors.brown }]} />
-                  <View style={[styles.stepDot, { backgroundColor: colors.brown }]} />
-                  <View style={[styles.stepDot, { backgroundColor: colors.brown }]} />
-                  <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
-              </View>
-              
-              <View>
-                  <Text style={styles.stepText}>
-                      3/4
-                  </Text>
-              </View>
-            </View>
+                    <View style={styles.step}>
+                        <View style={[styles.stepDot, { backgroundColor: colors.brown }]} />
+                        <View style={[styles.stepDot, { backgroundColor: colors.brown }]} />
+                        <View style={[styles.stepDot, { backgroundColor: colors.brown }]} />
+                        <View style={[styles.stepDot, { backgroundColor: colors.border }]} />
+                    </View>
+                    
+                    <View>
+                        <Text style={styles.stepText}>
+                            3/4
+                        </Text>
+                    </View>
+                  </View>
 
-            <View style={styles.topContent}>
-              <Image
-                source={require("../../assets/couple.png")}
-                style={{
-                  width: wp("65%"),
-                  height: wp("65%"),
-                }}
-                resizeMode="contain"
-              />
-              <Text style={{ fontSize: wp("8%"), marginTop: hp("1%"), textAlign: "center", fontFamily: "Loviena", color: colors.black, lineHeight: wp("8%"),}} >
-                Let's Get to Know {"\n"} the Happy Couple!
-              </Text>
-            </View>
+                  <View style={styles.topContent}>
+                    <Image
+                      source={require("../../assets/couple.png")}
+                      style={{
+                        width: wp("55%"),
+                        height: wp("55%"),
+                      }}
+                      resizeMode="contain"
+                    />
+                    <Text style={{ fontSize: wp("8%"), marginTop: hp("1%"), textAlign: "center", fontFamily: "Loviena", color: colors.black, lineHeight: wp("8%"),}} >
+                      Let's Get to Know {"\n"} the Happy Couple!
+                    </Text>
+                  </View>
 
-            <View>
-              {/* your name */}
-              <View style={styles.myName}>
-                <View style={styles.myNameIcon}>
-                  <FontAwesomeIcon
-                    icon={faUser}
-                    size={16}
-                    color="#333446"
-                    style={styles.faUser}
-                  />
-                </View>
-                <Text style={styles.myNameText}>What's your name</Text>
-              </View>
+                  <View>
+                    {/* your name */}
+                    <View style={styles.myName}>
+                      <View style={styles.myNameIcon}>
+                        <FontAwesomeIcon
+                          icon={faUser}
+                          size={16}
+                          color="#333446"
+                          style={styles.faUser}
+                        />
+                      </View>
+                      <Text style={styles.myNameText}>What's your name</Text>
+                    </View>
 
-              <View style={styles.enterName}>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="Enter your first name"
-                  value={myName}
-                  onChangeText={(text) => setMyName(text)}
-                />
-              </View>
+                    <View style={styles.enterName}>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="Enter your first name"
+                        value={myName}
+                        onChangeText={(text) => setMyName(text)}
+                      />
+                    </View>
 
-              {/* partner's name */}
-              <View style={styles.partnerName}>
-                <View style={styles.myNameIcon}>
-                  <FontAwesomeIcon
-                    icon={faHeart}
-                    size={16}
-                    color="#333446"
-                    style={styles.faUser}
-                  />
-                </View>
-                <Text style={styles.myNameText}>
-                  Your partner's name?
-                </Text>
-              </View>
+                    {/* partner's name */}
+                    <View style={styles.partnerName}>
+                      <View style={styles.myNameIcon}>
+                        <FontAwesomeIcon
+                          icon={faHeart}
+                          size={16}
+                          color="#333446"
+                          style={styles.faUser}
+                        />
+                      </View>
+                      <Text style={styles.myNameText}>
+                        Your partner's name?
+                      </Text>
+                    </View>
 
-              <View style={styles.enterName}>
-                <TextInput
-                  style={styles.textInput}
-                  placeholder="Enter your first name"
-                  value={partnerName}
-                  onChangeText={(text) => setPartnerName(text)}
-                />
-              </View>
-            </View>
-
-            <View style={styles.bottomContent}>
-              <TouchableOpacity
-                style={[
-                  styles.continueButton,
-                  (!myName.trim() || !partnerName.trim()) && styles.continueButtonDisabled
-                ]}
-                onPress={handleContinue}
-                disabled={!myName.trim() || !partnerName.trim()}
-              >
-                <Text style={styles.continueButtonText}>
-                  Continue
-                </Text>
-              </TouchableOpacity>
-            </View> 
-
-          </LinearGradient>
+                    <View style={styles.enterName}>
+                      <TextInput
+                        style={styles.textInput}
+                        placeholder="Enter your first name"
+                        value={partnerName}
+                        onChangeText={(text) => setPartnerName(text)}
+                      />
+                    </View>
+                  </View>
+                </ScrollView>
+              </KeyboardAvoidingView>
+              <View style={styles.bottomContent}>
+                  <TouchableOpacity
+                    style={[
+                      styles.continueButton,
+                      (!myName.trim() || !partnerName.trim()) && styles.continueButtonDisabled
+                    ]}
+                    onPress={handleContinue}
+                    disabled={!myName.trim() || !partnerName.trim()}
+                  >
+                    <Text style={styles.continueButtonText}>
+                      Continue
+                    </Text>
+                  </TouchableOpacity>
+              </View> 
+            </LinearGradient>
+          </TouchableWithoutFeedback>
         </SafeAreaView>
     </SafeAreaProvider>
   );
@@ -267,6 +283,10 @@ const styles = StyleSheet.create({
 
   continueButtonDisabled: {},
 
+  scrollContent: {
+      flexGrow: 1,
+      paddingBottom: hp("6%"),
+  },
 });
 
 export default ClientsName;

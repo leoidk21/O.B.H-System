@@ -103,7 +103,6 @@ class ScheduleContainer {
             `;
         }
 
-
     filterByClient(clientName) {
         this.currentClientFilter = clientName;
         this.initializeCalendarWithEvents();
@@ -441,6 +440,7 @@ class FunctionalCalendar {
         let calendarEvent;
         
         if (segments && segments.length > 0) {
+            // Use the first segment for main event display, but keep all segments
             const firstSegment = segments[0];
             calendarEvent = {
                 time: this.convertTimeFormat(firstSegment.time || '09:00'),
@@ -449,9 +449,9 @@ class FunctionalCalendar {
                 description: `Client: ${dbEvent.client_name} | ${dbEvent.event_type}`,
                 duration: firstSegment.duration || '1 hour',
                 type: this.getEventType(dbEvent.event_type),
-                allSegments: segments,
+                allSegments: segments,  // This now contains ALL segments
                 clientName: dbEvent.client_name,
-                venue: dbEvent.venue
+                venue: firstSegment.venue || dbEvent.venue || 'Venue TBD'
             };
         } else {
             calendarEvent = {
@@ -463,42 +463,57 @@ class FunctionalCalendar {
                 type: this.getEventType(dbEvent.event_type),
                 allSegments: [],
                 clientName: dbEvent.client_name,
-                venue: dbEvent.venue
+                venue: dbEvent.venue || 'Venue TBD'
             };
         }
         
-        console.log(`Final event times: ${calendarEvent.time} - ${calendarEvent.endTime}`);
+        console.log(`Final event: ${calendarEvent.title}`);
+        console.log(`Segments count: ${calendarEvent.allSegments.length}`);
+        calendarEvent.allSegments.forEach((segment, index) => {
+            console.log(`  Segment ${index + 1}: ${segment.time} - ${segment.endTime} - ${segment.name}`);
+        });
+        
         return calendarEvent;
     }
 
     // PARSE EVENT SEGMENTS
     parseEventSegments(segmentsText) {
-        if (!segmentsText) return null;
+        if (!segmentsText) {
+            return null;
+        }
         
         try {
             // Try to parse as JSON
-            const segments = JSON.parse(segmentsText);
-            if (Array.isArray(segments)) {
-                return segments.map(segment => ({
-                    name: segment.name || 'Segment',
-                    time: segment.time || '9:00 AM',
+            let parsed;
+            if (typeof segmentsText === 'string') {
+                parsed = JSON.parse(segmentsText);
+            } else {
+                parsed = segmentsText; 
+            }
+            
+            if (Array.isArray(parsed)) {
+                const segments = parsed.map((segment, index) => ({
+                    name: segment.name || `Segment ${index + 1}`,
+                    time: segment.time || segment.startTime || '9:00 AM',
                     endTime: segment.endTime || '10:00 AM',
                     duration: segment.duration || '1 hour',
-                    venue: segment.venue || ''
+                    venue: segment.venue || segment.notes || ''
                 }));
+                
+                return segments;
+            } else {
+                return null;
             }
         } catch (e) {
             // If not JSON, try to parse as text
-            console.log("Segments not in JSON format, parsing as text:", segmentsText);
             return [{
                 name: 'Main Event',
                 time: '9:00 AM',
                 endTime: '10:00 AM',
                 duration: '1 hour',
-                notes: segmentsText
+                venue: segmentsText
             }];
         }
-        return null;
     }
 
     // GET EVENT TYPE
@@ -539,58 +554,110 @@ class FunctionalCalendar {
         const timelineHeight = (timelineEndHour - timelineStartHour) * hourHeight;
         eventLayer.style.height = `${timelineHeight}px`;
 
-        // 🧩 Draw event cards
+        const minHeight = 100;
+
         events.forEach(event => {
-            const start = this.parseTime(event.time);
-            const end = this.parseTime(event.endTime);
+            // Check if this event has multiple segments
+            if (event.allSegments && event.allSegments.length > 0) {
+                event.allSegments.forEach((segment, segmentIndex) => {
+                    const start = this.parseTime(segment.time || '9:00 AM');
+                    const end = this.parseTime(segment.endTime || '10:00 AM');
 
-            // Skip invalid times
-            if (isNaN(start) || isNaN(end)) return;
+                    // Skip invalid times
+                    if (isNaN(start) || isNaN(end)) return;
 
-            // Calculate top offset and height
-            const startOffset = (start - timelineStartHour * 60) * minutesPerPixel;
-            const eventHeight = (end - start) * minutesPerPixel;
+                    // Calculate top offset and height
+                    const startOffset = (start - timelineStartHour * 60) * minutesPerPixel;
+                    const calculatedHeight  = (end - start) * minutesPerPixel;
+                    const eventHeight = Math.max(calculatedHeight, minHeight);
 
-            // Clamp within visible range
-            if (startOffset + eventHeight < 0 || startOffset > timelineHeight) return;
+                    if (startOffset + eventHeight < 0 || startOffset > timelineHeight) return;
 
-            // 🟨 Event card element
-            const eventDiv = document.createElement('div');
-            eventDiv.className = `event-card ${event.type}`;
+                    const eventDiv = document.createElement('div');
+                    eventDiv.className = `event-card ${event.type}`;
 
-            Object.assign(eventDiv.style, {
-                position: 'absolute',
-                top: `${startOffset}px`,
-                height: `${eventHeight}px`,
-                left: '70px',
-                right: '20px',
-                background: '#FFF3CD',
-                border: '1px solid #FAD376',
-                borderRadius: '8px',
-                padding: '8px 12px',
-                overflow: 'hidden',
-                boxSizing: 'border-box',
-                display: 'flex',
-                flexDirection: 'column',
-                justifyContent: 'center',
-                boxShadow: '0 1px 3px rgba(0,0,0,0.1)'
-            });
+                    Object.assign(eventDiv.style, {
+                        position: 'absolute',
+                        top: `${startOffset + (segmentIndex * 35)}px`,
+                        height: `${eventHeight}px`,
+                        left: '70px',
+                        right: '20px',
+                        background: '#FFF3CD',
+                        border: '1px solid #FAD376',
+                        borderRadius: '8px',
+                        overflow: 'hidden',
+                        boxSizing: 'border-box',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'flex-start',
+                        alignItems: 'flex-start',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+                        minHeight: `${minHeight}px`
+                    });
 
-            eventDiv.innerHTML = `
-                <div class="event-title" style="font-weight:600;">${event.title}</div>
-                <div class="event-client" style="font-size:13px;">${event.clientName}</div>
-                <div class="event-time" style="font-size:12px;color:#555;">${event.time} - ${event.endTime}</div>
-                <div class="event-venue" style="font-size:12px;">📍 ${event.notes || 'Venue TBD'}</div>
-            `;
+                    // Use segment-specific data
+                    eventDiv.innerHTML = `
+                        <div class="event-title" style="font-weight:600;">${segment.name || event.title}</div>
+                        <div class="event-client" style="font-size:13px;">${event.clientName}</div>
+                        <div class="event-time" style="font-size:12px;color:#555;">${segment.time || event.time} - ${segment.endTime || event.endTime}</div>
+                        <div class="event-venue" style="font-size:12px;">📍 ${segment.venue || event.venue || 'Venue TBD'}</div>
+                        ${event.allSegments.length > 1 ? 
+                            `<div class="segment-indicator" style="font-size:10px;color:#888;margin-top:4px;">
+                                Segment ${segmentIndex + 1} of ${event.allSegments.length}
+                            </div>` : ''
+                        }
+                    `;
 
-            eventLayer.appendChild(eventDiv);
+                    eventLayer.appendChild(eventDiv);
+                });
+            } else {
+                // Fallback: render single event (your original code)
+                const start = this.parseTime(event.time);
+                const end = this.parseTime(event.endTime);
+
+                if (isNaN(start) || isNaN(end)) return;
+
+                const startOffset = (start - timelineStartHour * 60) * minutesPerPixel;
+                const eventHeight = (end - start) * minutesPerPixel;
+
+                if (startOffset + eventHeight < 0 || startOffset > timelineHeight) return;
+
+                const eventDiv = document.createElement('div');
+                eventDiv.className = `event-card ${event.type}`;
+
+                Object.assign(eventDiv.style, {
+                    position: 'absolute',
+                    top: `${startOffset}px`,
+                    height: `${eventHeight}px`,
+                    left: '70px',
+                    right: '20px',
+                    background: '#ffcdcdff',
+                    border: '1px solid #FAD376',
+                    borderRadius: '8px',
+                    padding: '8px 12px',
+                    overflow: 'hidden',
+                    boxSizing: 'border-box',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    justifyContent: 'center',
+                    boxShadow: '0 1px 3px rgba(167, 51, 51, 0.1)'
+                });
+
+                eventDiv.innerHTML = `
+                    <div class="event-title" style="font-weight:600;">${event.title}</div>
+                    <div class="event-client" style="font-size:13px;">${event.clientName}</div>
+                    <div class="event-time" style="font-size:12px;color:#555;">${event.time} - ${event.endTime}</div>
+                    <div class="event-venue" style="font-size:12px;">📍 ${event.venue || 'Venue TBD'}</div>
+                `;
+
+                eventLayer.appendChild(eventDiv);
+            }
         });
     }
 
-
     // GET ALL POSSIBLE TIME SLOTS
     generateAllTimeSlots(events) {
-    console.log("🕒 Generating dynamic time slots from events:", events);
+    console.log("Generating dynamic time slots from events:", events);
     
     if (events.length === 0) {
         console.log("📭 No events to generate time slots from");
@@ -627,21 +694,15 @@ class FunctionalCalendar {
         return this.parseTime(a) - this.parseTime(b);
     });
 
-    console.log("🕒 Sorted times:", sortedTimes);
-
     // Fill in gaps with standard time slots if needed
     const filledTimes = this.fillTimeGaps(sortedTimes);
     
-    console.log("🕒 Final time slots:", filledTimes);
-
     // Create time slots
     return filledTimes.map(time => {
         const eventsAtThisTime = events.filter(event => 
             this.isTimeAtSlot(event, time) || 
             this.isTimeOverlapping(event, time)
         );
-
-        console.log(`   ${time}: ${eventsAtThisTime.length} events`);
 
             return {
                 time: time,
@@ -652,7 +713,6 @@ class FunctionalCalendar {
 
     fillTimeGaps(times) {
         if (times.length === 0) {
-            // Default time slots if no events
             return [
                 '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM',
                 '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM'
@@ -661,10 +721,9 @@ class FunctionalCalendar {
 
         const standardSlots = [
             '6:00 AM', '7:00 AM', '8:00 AM', '9:00 AM', '10:00 AM', '11:00 AM', '12:00 PM',
-            '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', '7:00 PM', '8:00 PM'
+            '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM', '6:00 PM', '7:00 PM', '8:00 PM, 9:00 PM, 10:00 PM'
         ];
 
-        // Combine event times with standard slots, remove duplicates, and sort
         const allTimes = [...new Set([...times, ...standardSlots])].sort((a, b) => {
             return this.parseTime(a) - this.parseTime(b);
         });
@@ -673,10 +732,9 @@ class FunctionalCalendar {
     }
 
     isTimeAtSlot(event, slotTime) {
-        // Check if event starts at this slot time
         const matches = event.time === slotTime;
         if (matches) {
-            console.log(`   🎯 ${event.client_name} starts at ${slotTime}`);
+            console.log(`🎯 ${event.client_name} starts at ${slotTime}`);
         }
         return matches;
     }
@@ -690,7 +748,7 @@ class FunctionalCalendar {
         
         const overlaps = slot >= eventStart && slot <= eventEnd;
         if (overlaps && event.time !== slotTime) {
-            console.log(`   🔄 ${event.client_name} overlaps with ${slotTime} (${event.time} - ${event.endTime})`);
+            console.log(`🔄 ${event.client_name} overlaps with ${slotTime} (${event.time} - ${event.endTime})`);
         }
         return overlaps;
     }
@@ -724,7 +782,7 @@ class FunctionalCalendar {
         if (modifier === 'PM' && hours < 12) hours += 12;
         if (modifier === 'AM' && hours === 12) hours = 0;
         
-        return hours * 60 + minutes; // Return minutes since midnight
+        return hours * 60 + minutes;
     }
 
     // CREATE HTML

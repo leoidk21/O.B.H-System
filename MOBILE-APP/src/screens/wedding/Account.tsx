@@ -19,8 +19,49 @@ import { logout } from "../auth/user-auth";
 import { useEvent } from "../../context/EventContext";
 
 const Account  = () => {
-  const { resetEventSubmission } = useEvent(); // Now this will work
+  const { resetEventSubmission, clearAllUserData } = useEvent(); // Get cleanup functions
   const [modalVisible, setModalVisible] = React.useState(false);
+  const { eventData } = useEvent();
+
+  const [countdown, setCountdown] = useState({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+  
+  useEffect(() => {
+      if (eventData.event_date) {
+        const updateCountdown = () => {
+          const now = new Date().getTime();
+          const eventTime = new Date(eventData.event_date).getTime();
+          const difference = eventTime - now;
+  
+          if (difference <= 0) {
+            setCountdown({ days: 0, hours: 0, minutes: 0, seconds: 0 });
+            return;
+          }
+  
+          const days = Math.floor(difference / (1000 * 60 * 60 * 24));
+          const hours = Math.floor((difference % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+          const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
+          const seconds = Math.floor((difference % (1000 * 60)) / 1000);
+  
+          setCountdown({ days, hours, minutes, seconds });
+        };
+  
+        updateCountdown();
+        const interval = setInterval(updateCountdown, 1000);
+  
+        return () => clearInterval(interval);
+      }
+  }, [eventData.event_date]);
+
+    // Format date for display
+  const formatEventDate = (dateString: string) => {
+    if (!dateString) return 'Date not set';
+    const date = new Date(dateString);
+    return date.toLocaleDateString('en-US', {
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    });
+  };
 
   const handleOptionPress = (screen: string) => {
     setModalVisible(false);
@@ -58,23 +99,28 @@ const Account  = () => {
           onPress: async () => {
             try {
               console.log('🚪 Logging out...');
-              
+
+              // ✅ ONLY CLEAR AUTH TOKENS, NOT EVENT DATA
               await Promise.all([
                 SecureStore.deleteItemAsync('userToken'),
                 SecureStore.deleteItemAsync('userId'),
                 SecureStore.deleteItemAsync('userEmail'),
-                resetEventSubmission?.(), // Clear React state event data
                 logout() // Your existing logout
               ]);
               
-              console.log('✅ All user data cleared');
+              console.log('✅ Logout complete - event data preserved');
               
+              // Navigate to sign in
               navigation.reset({
                 index: 0,
                 routes: [{ name: "SignIn" }],
               });
             } catch (error) {
               console.error('Logout error:', error);
+              navigation.reset({
+                index: 0,
+                routes: [{ name: "SignIn" }],
+              });
             }
           }
         }
@@ -111,7 +157,7 @@ const handleSave = async () => {
       email
     };
     await storeUserData(updatedUser);
-    setUser(updatedUser); // Update local state
+    setUser(updatedUser);
     
     setModalVisible(false);
     Alert.alert('Success', response.message || 'Profile updated successfully!');
@@ -269,7 +315,9 @@ const navigation: NavigationProp<ParamListBase> = useNavigation();
                           </Svg>
                           <View>
                               <Text style={styles.infoTitle}>Event</Text>
-                              <Text>Not yet specified</Text>
+                              <Text>
+                                 {eventData.wedding_type}
+                              </Text>
                           </View>
                       </View>
                       <View>
@@ -305,7 +353,7 @@ const navigation: NavigationProp<ParamListBase> = useNavigation();
                           </Svg>
                           <View>
                               <Text style={styles.infoTitle}>When</Text>
-                              <Text>Not yet specified</Text>
+                              <Text>{formatEventDate(eventData.event_date)}</Text>
                           </View>
                       </View>
                       <View>
@@ -341,8 +389,44 @@ const navigation: NavigationProp<ParamListBase> = useNavigation();
                               />
                           </Svg>
                           <View>
-                              <Text style={styles.infoTitle}>Time</Text>
-                              <Text>Not yet specified</Text>
+                              <Text style={styles.infoTitle}>Package</Text>
+                              <Text>{eventData.guest_range} Pax</Text>
+                          </View>
+                      </View>
+                      <View>
+                        <FontAwesomeIcon icon={faChevronRight} size={16} color="#333" />
+                      </View>
+                    </View>
+                    {/* TIME */}
+
+                    <View style={styles.infoRowContainer}>
+                      <View style={styles.infoRow}>
+                          <Svg width="28" height="26" viewBox="0 0 24 24" fill="none">
+                              <Path
+                                  d="M12 23C18.0752 23 23 18.0752 23 12C23 5.92487 18.0752 1 12 1C5.92487 1 1 5.92487 1 12C1 18.0752 5.92487 23 12 23Z"
+                                  stroke="#343131"
+                                  stroke-width="1.5"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                              />
+                              <Path
+                                  d="M12 4.66663V12"
+                                  stroke="#343131"
+                                  stroke-width="1.5"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                              />
+                              <Path
+                                  d="M17.1822 17.1822L12 12"
+                                  stroke="#343131"
+                                  stroke-width="1.5"
+                                  stroke-linecap="round"
+                                  stroke-linejoin="round"
+                              />
+                          </Svg>
+                          <View>
+                              <Text style={styles.infoTitle}>Price</Text>
+                              <Text>{eventData.package_price}</Text>
                           </View>
                       </View>
                       <View>

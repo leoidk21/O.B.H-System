@@ -125,11 +125,6 @@ const NavigationSlider: React.FC<{ headerTitle?: string }> = ({ headerTitle }) =
       screen: "Account",
     },
     {
-      label: "Gallery",
-      icon: require("../../../assets/GALLERY.png"),
-      screen: "Gallery",
-    },
-    {
       label: "E-Signature",
       icon: require("../../../assets/SIGNATURE.png"),
       screen: "ESignature",
